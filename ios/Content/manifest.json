@@ -1,7 +1,8 @@
 {
   "schemaVersion": 1,
-  "contentHash": "a270f48555ae351fa1f5171581b8dece8b05a6e40541d5a093e5dce9a37c671d",
+  "contentHash": "9aa8bc72446a43a71099e156e28bc866788ecd9b3270b62eb37ffa02b4eb4a8c",
   "supersedes": [
+    "a270f48555ae351fa1f5171581b8dece8b05a6e40541d5a093e5dce9a37c671d",
     "b88fc0f9a2cdffb3217a71e764e7db216031681bdac570b8f3c66b25c3c49dcf",
     "1dd7284ba1cfb5ed699b4a0cd42c5773b7d6285bd14a9ce9e80f6f1ad8825cd5",
     "93f99544a08c5a633c2d7ccd30fd303d3dc4d3ea6f96f598ce5143d4f05b2a62",
@@ -59,8 +60,8 @@
     "64de914d3defcee01f150f80eec2a4854bc99835190f9a7a42fa4bda311457e4"
   ],
   "files": {
-    "passages.json": "71ddfeb3446937ede3925f1c116f67c0d8f53573679ce6b73bbbc5a2b92cce55",
-    "vocabulary.json": "814126fc11d54e62db0af146dd5a32db8edca4cd07ca34b56049c45528e53c93",
+    "passages.json": "e695c0ccacebb10beb7b5724e33af8d7f0e3c7cd170b392dfb7de3ccc8a37689",
+    "vocabulary.json": "163b80719bd998d4ee0d714b11ed84f468fda5dac8379e1b06cf476ee28bdb43",
     "questions.json": "7a80d60653e73f6c54a26106ad2bf3d1fa515d7c02d8d8d02d570c339d5b20cb",
     "grammar.json": "f272da913cc476fd6d6172b8d76224bfd440f3e87263c2d8d4e29bc10ac931d6",
     "devices.json": "fc4e104877506b03b3a6de93b9a096436820185ecaefb5654b90cc73497915d6",

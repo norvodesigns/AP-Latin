@@ -3784,4 +3784,4 @@ export const OUTLINE: OutlineLevel[] = [
 export const REQUIRED_PASSAGE_IDS: string[] = ["pliny-6-16-a","pliny-6-20-a","pliny-6-20-b","pliny-6-16-b","pliny-6-4","pliny-6-7","pliny-7-27-a","pliny-7-27-b","pliny-10-7","pliny-10-5","pliny-10-6","pliny-10-37","pliny-10-90","aen-1-1-33","aen-1-88-107","aen-1-496-508","aen-2-40-56","aen-2-201-249","aen-4-74-89","aen-4-165-197","aen-4-305-361","aen-6-450-476","aen-6-788-800","aen-6-847-853","aen-7-45-58","aen-7-783-792","aen-7-803-817","aen-11-532-594","aen-12-791-796","aen-12-803-812","aen-12-818-828","aen-12-919-952"];
 
 /** Words in the core and supplementary vocabulary together. */
-export const VOCAB_COUNT = 3498;
+export const VOCAB_COUNT = 3584;

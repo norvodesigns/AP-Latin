@@ -437,6 +437,63 @@ export const VOCAB_DISAMBIGUATION: VocabDisambiguationEntry[] = [
   { passageId: 'cp26-ruodlieb-chess', lineN: 14, word: 'ignotos', headword: 'ignotus' },
   { passageId: 'cp26-ruodlieb-chess', lineN: 17, word: 'multis', headword: 'multus' },
   { passageId: 'cp26-ruodlieb-chess', lineN: 17, word: 'mirantibus', headword: 'miror' },
+  // ---- John of Salisbury, Policraticus 5.8.1–2 (Course Project 2026–27): quod is
+  // the relative (its antecedent imperii), quam compares (magis... quam),
+  // adeo is the adverb, convivia the banquets, tributa the taxes.
+  { passageId: 'cp27-john-salisbury-policraticus', lineN: 2, word: 'quod', headword: 'qui' },
+  { passageId: 'cp27-john-salisbury-policraticus', lineN: 2, word: 'quam', headword: 'quam' },
+  { passageId: 'cp27-john-salisbury-policraticus', lineN: 2, word: 'augustum', headword: 'augustus', entryId: 'sup-5605' },
+  { passageId: 'cp27-john-salisbury-policraticus', lineN: 11, word: 'augusto', headword: 'augustus', entryId: 'sup-5605' },
+  { passageId: 'cp27-john-salisbury-policraticus', lineN: 5, word: 'salutandi', headword: 'saluto' },
+  { passageId: 'cp27-john-salisbury-policraticus', lineN: 6, word: 'festis', headword: 'festus', entryId: 'sup-20565' },
+  { passageId: 'cp27-john-salisbury-policraticus', lineN: 7, word: 'conuiuia', headword: 'convivium' },
+  { passageId: 'cp27-john-salisbury-policraticus', lineN: 9, word: 'tributa', headword: 'tributum' },
+  { passageId: 'cp27-john-salisbury-policraticus', lineN: 9, word: 'adeo', headword: 'adeo', entryId: 'sup-word-adeo-adv' },
+  // ---- Seneca, Epistulae Morales 3.2–3 (Course Project 2026–27): iudicant and
+  // iudicandum are iudico, not iudex; amant is amo; facies is facio's
+  // future, not the noun; officia and praecepta the nouns.
+  { passageId: 'cp27-seneca-epistulae-3', lineN: 1, word: 'aliquem', headword: 'aliquis' },
+  { passageId: 'cp27-seneca-epistulae-3', lineN: 2, word: 'uerae', headword: 'verus' },
+  { passageId: 'cp27-seneca-epistulae-3', lineN: 3, word: 'prius', headword: 'prius' },
+  { passageId: 'cp27-seneca-epistulae-3', lineN: 4, word: 'iudicandum', headword: 'iudico' },
+  { passageId: 'cp27-seneca-epistulae-3', lineN: 5, word: 'officia', headword: 'officium' },
+  { passageId: 'cp27-seneca-epistulae-3', lineN: 5, word: 'praecepta', headword: 'praeceptum' },
+  { passageId: 'cp27-seneca-epistulae-3', lineN: 6, word: 'iudicant', headword: 'iudico' },
+  { passageId: 'cp27-seneca-epistulae-3', lineN: 6, word: 'amant', headword: 'amo' },
+  { passageId: 'cp27-seneca-epistulae-3', lineN: 9, word: 'quam', headword: 'quam' },
+  { passageId: 'cp27-seneca-epistulae-3', lineN: 10, word: 'quod', headword: 'qui' },
+  { passageId: 'cp27-seneca-epistulae-3', lineN: 13, word: 'facies', headword: 'facio' },
+  // ---- Lucretius, De Rerum Natura 3 (Course Project 2026–27): every quod is the
+  // relative; laborem the noun labor, not the deponent; insignis the
+  // adjective, not the noun insigne; hic the adverb ("here").
+  { passageId: 'cp27-lucretius-drn-3', lineN: 4, word: 'quod', headword: 'qui' },
+  { passageId: 'cp27-lucretius-drn-3', lineN: 7, word: 'quod', headword: 'qui' },
+  { passageId: 'cp27-lucretius-drn-3', lineN: 11, word: 'quod', headword: 'qui' },
+  { passageId: 'cp27-lucretius-drn-3', lineN: 13, word: 'quod', headword: 'qui' },
+  { passageId: 'cp27-lucretius-drn-3', lineN: 14, word: 'quod', headword: 'qui' },
+  { passageId: 'cp27-lucretius-drn-3', lineN: 5, word: 'eo', headword: 'is' },
+  { passageId: 'cp27-lucretius-drn-3', lineN: 5, word: 'laborem', headword: 'labor', entryId: 'sup-word-labor-noun' },
+  { passageId: 'cp27-lucretius-drn-3', lineN: 8, word: 'uoluitur', headword: 'volvo' },
+  { passageId: 'cp27-lucretius-drn-3', lineN: 8, word: 'plani', headword: 'planus' },
+  { passageId: 'cp27-lucretius-drn-3', lineN: 9, word: 'animi', headword: 'animus' },
+  { passageId: 'cp27-lucretius-drn-3', lineN: 11, word: 'faciunt', headword: 'facio' },
+  { passageId: 'cp27-lucretius-drn-3', lineN: 12, word: 'florente', headword: 'floreo' },
+  { passageId: 'cp27-lucretius-drn-3', lineN: 13, word: 'memorant', headword: 'memoro' },
+  { passageId: 'cp27-lucretius-drn-3', lineN: 18, word: 'insignibus', headword: 'insignis', entryId: 'sup-word-insignis' },
+  { passageId: 'cp27-lucretius-drn-3', lineN: 18, word: 'insignis', headword: 'insignis', entryId: 'sup-word-insignis' },
+  { passageId: 'cp27-lucretius-drn-3', lineN: 19, word: 'conscia', headword: 'conscius' },
+  { passageId: 'cp27-lucretius-drn-3', lineN: 20, word: 'stimulos', headword: 'stimulus' },
+  { passageId: 'cp27-lucretius-drn-3', lineN: 20, word: 'torretque', headword: 'torreo' },
+  { passageId: 'cp27-lucretius-drn-3', lineN: 21, word: 'hic', headword: 'hic', entryId: 'hic-adv' },
+  // ---- Regensburg Poem 46 (Course Project 2026–27): vetuit is veto, not vetus;
+  // curasti curo; solvam solvo; ferrugine ferrugo; aptum the adjective.
+  { passageId: 'cp27-regensburg-poem-46', lineN: 6, word: 'soluam', headword: 'solvo' },
+  { passageId: 'cp27-regensburg-poem-46', lineN: 8, word: 'curasti', headword: 'curo' },
+  { passageId: 'cp27-regensburg-poem-46', lineN: 9, word: 'uetuit', headword: 'veto' },
+  { passageId: 'cp27-regensburg-poem-46', lineN: 13, word: 'ferrugine', headword: 'ferrugo' },
+  { passageId: 'cp27-regensburg-poem-46', lineN: 13, word: 'tectus', headword: 'tego' },
+  { passageId: 'cp27-regensburg-poem-46', lineN: 15, word: 'aptum', headword: 'aptus', entryId: 'sup-word-aptus' },
+  { passageId: 'cp27-regensburg-poem-46', lineN: 18, word: 'scripta', headword: 'scriptum' },
   // ---- Words the 1.2 glossary work would otherwise have turned wrong, or
   // left half right: once perfect and supine stems written "-spectum",
   // "-tentum" were indexed, the core verb began to answer before the right

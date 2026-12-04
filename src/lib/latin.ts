@@ -348,7 +348,17 @@ const EXTRA_FORMS: Record<string, string> = {
   potui: 'possum', potuisti: 'possum', potuit: 'possum', potuimus: 'possum', potuistis: 'possum', potuerunt: 'possum', potuere: 'possum',
   possim: 'possum', possis: 'possum', possit: 'possum', possimus: 'possum', possitis: 'possum', possint: 'possum',
   possem: 'possum', posses: 'possum', posset: 'possum', possemus: 'possum', possetis: 'possum', possent: 'possum',
-  potuerim: 'possum', potuisset: 'possum', potuissem: 'possum',
+  potuerim: 'possum', potuisset: 'possum', potuissem: 'possum', potuisses: 'possum',
+  // potestur: the archaic passive of posse, used beside a passive
+  // infinitive (Lucretius 3.1010, expleri... potestur).
+  potestur: 'possum',
+  // prosum's 3rd singular: pro- + est, with the d that keeps the vowels apart.
+  prodest: 'prosum',
+  // utor: the root ut- is under the stemmer's 3-character floor.
+  utens: 'utor', utentes: 'utor', utentem: 'utor',
+  // amo: the root am- is under the floor too, so the bare present
+  // forms land on amans ("lover") instead.
+  amant: 'amo', amat: 'amo', amas: 'amo', amamus: 'amo', amatis: 'amo',
   posse: 'possum', potuisse: 'possum',
   // is, ea, id — "he, she, it; this, that"
   eius: 'is', ei: 'is', eum: 'is', eam: 'is', eo: 'is', ea: 'is',
@@ -359,6 +369,9 @@ const EXTRA_FORMS: Record<string, string> = {
   // ille, illa, illud — "that"
   illius: 'ille', illi: 'ille', illum: 'ille', illam: 'ille', illo: 'ille',
   illae: 'ille', illorum: 'ille', illarum: 'ille', illis: 'ille', illos: 'ille', illas: 'ille',
+  // iste, ista, istud — "that (of yours)"; istud's -ud is no regular ending.
+  istud: 'iste', istius: 'iste', istum: 'iste', istam: 'iste', isto: 'iste',
+  istorum: 'iste', istarum: 'iste', istis: 'iste', istos: 'iste', istas: 'iste',
   // qui, quae, quod — relative "who, which"
   cuius: 'qui', cui: 'qui', quem: 'qui', quam: 'qui', quo: 'qui', qua: 'qui',
   quorum: 'qui', quarum: 'qui', quibus: 'qui', quos: 'qui', quas: 'qui',
@@ -833,6 +846,10 @@ const SUPPLEMENTARY_EXTRA_FORMS: Record<string, string> = {
   // this, "secum" stemmed to "sec-" and landed on the unrelated verb seco
   // ("to cut"), a real, confirmed misreading this maps around directly.
   sese: 'sui', secum: 'sui',
+  // inanis — Lucretius's elided inane est, written as one word.
+  inanest: 'inanis',
+  // fulgeo — 2nd-conjugation future (-ebunt), which no ending reaches.
+  fulgebunt: 'fulgeo',
   // odi, odisse — perfect-in-form-only, so its "3rd plural" is the
   // syncopated "odere" alongside the regular "oderunt".
   odere: 'odi',
