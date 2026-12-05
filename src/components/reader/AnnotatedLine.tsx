@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { Token } from '@/lib/tokenize';
 import { ROLE_INFO, pigmentOf } from '@/lib/annotations';
 import type { Annotation, SyntaxMark } from '@/store/useStore';
@@ -22,6 +22,8 @@ import type { Annotation, SyntaxMark } from '@/store/useStore';
  * height is the type's and its ends are round, and it breaks cleanly into a
  * pill per line if a long run wraps.
  */
+type Piece = { node: ReactNode; space: boolean };
+
 export interface AnnotatedLineProps {
   tokens: Token[];
   /** This line's annotations, oldest first (the newest showing on top). */
@@ -66,7 +68,12 @@ export default function AnnotatedLine({
       .filter((m) => i >= m.startTok && i <= m.endTok)
       .sort((a, b) => a.endTok - a.startTok - (b.endTok - b.startTok))[0] ?? null;
 
-  const renderToken = (t: Token) => {
+  /** A token as the pieces it is drawn in. A word is one piece. Punctuation
+   *  is split at its spaces, so that the comma after a word, or the quotation
+   *  mark before one, can be glued to that word: each word is a button (an
+   *  inline box of its own), and the browser will otherwise break the line
+   *  between a word and its comma, leaving ", ante" to start the next line. */
+  const renderToken = (t: Token): Piece[] => {
     const mk = underline(t.index);
     const labels = underlineMarks.filter((m) => m.startTok === t.index);
     const opens = clauses.filter((m) => m.startTok === t.index).length;
@@ -80,10 +87,9 @@ export default function AnnotatedLine({
       .join(' ');
     const title = [...new Set(marks.filter((m) => t.index >= m.startTok && t.index <= m.endTok).map((m) => ROLE_INFO[m.role]?.label ?? m.role))].join(', ');
 
-    const inner: ReactNode = (
+    const before: ReactNode = opens > 0 && <span className="mk-bracket" aria-hidden="true">{'['.repeat(opens)}</span>;
+    const after: ReactNode = (
       <>
-        {opens > 0 && <span className="mk-bracket" aria-hidden="true">{'['.repeat(opens)}</span>}
-        {t.text}
         {closes > 0 && <span className="mk-bracket" aria-hidden="true">{']'.repeat(closes)}</span>}
         {labels.length > 0 && (
           <span className="mk-label" aria-hidden="true">
@@ -95,27 +101,66 @@ export default function AnnotatedLine({
     const notes = noted.map((a) => <NoteMark key={a.id} n={noteNumbers?.get(a.id)} onOpen={onNote ? (e) => onNote(e, a) : undefined} />);
 
     if (t.isWord && onWord) {
-      return (
-        <button
-          key={t.index}
-          type="button"
-          data-tok={t.index}
-          className={`word ${cls} ${activeTok === t.index ? 'word-active' : ''}`}
-          onClick={(e) => onWord(e, t)}
-          tabIndex={wordsFocusable ? 0 : -1}
-          title={title || undefined}
-        >
-          {inner}
-          {notes}
-        </button>
-      );
+      return [
+        {
+          space: false,
+          node: (
+            <button
+              key={t.index}
+              type="button"
+              data-tok={t.index}
+              className={`word ${cls} ${activeTok === t.index ? 'word-active' : ''}`}
+              onClick={(e) => onWord(e, t)}
+              tabIndex={wordsFocusable ? 0 : -1}
+              title={title || undefined}
+            >
+              {before}
+              {t.text}
+              {after}
+              {notes}
+            </button>
+          ),
+        },
+      ];
     }
-    return (
-      <span key={t.index} data-tok={t.index} className={cls || undefined} title={title || undefined}>
-        {inner}
-        {notes}
-      </span>
-    );
+    const parts = t.isWord ? [t.text] : t.text.split(/(\s+)/).filter(Boolean);
+    return parts.map((text, k) => ({
+      space: /^\s+$/.test(text),
+      node: (
+        <span key={`${t.index}-${k}`} data-tok={t.index} className={cls || undefined} title={title || undefined}>
+          {k === 0 && before}
+          {text}
+          {k === parts.length - 1 && (
+            <>
+              {after}
+              {notes}
+            </>
+          )}
+        </span>
+      ),
+    }));
+  };
+
+  /** The pieces of a run of tokens, with everything between two spaces
+   *  (a word and the punctuation touching it) kept on one line. */
+  const renderTokens = (toks: Token[]): ReactNode[] => {
+    const out: ReactNode[] = [];
+    let chunk: ReactNode[] = [];
+    const flush = () => {
+      if (chunk.length === 1) out.push(chunk[0]);
+      else if (chunk.length > 1) out.push(<span key={`g-${out.length}`} className="tok-glue">{chunk}</span>);
+      chunk = [];
+    };
+    for (const t of toks) {
+      for (const piece of renderToken(t)) {
+        if (piece.space) {
+          flush();
+          out.push(piece.node);
+        } else chunk.push(piece.node);
+      }
+    }
+    flush();
+    return out;
   };
 
   // Runs of consecutive tokens that share a winning highlight and a
@@ -134,11 +179,11 @@ export default function AnnotatedLine({
     <>
       {runs.map((r, i) => {
         const pigment = r.ann ? pigmentOf(r.ann) : null;
-        if (!pigment && !r.sel) return r.toks.map(renderToken);
+        if (!pigment && !r.sel) return <Fragment key={`run-${i}-${r.toks[0].index}`}>{renderTokens(r.toks)}</Fragment>;
         const cls = [pigment ? `hl hl-${pigment}` : '', r.sel ? 'selrun' : ''].filter(Boolean).join(' ');
         return (
           <span key={`run-${i}-${r.toks[0].index}`} className={cls}>
-            {r.toks.map(renderToken)}
+            {renderTokens(r.toks)}
           </span>
         );
       })}

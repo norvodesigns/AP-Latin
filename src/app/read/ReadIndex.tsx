@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { allPassages, authorLabel, citesByLine, courseProjectPassages, UNIT_TITLES } from '@/data/passages';
 import { Page, PageHeader, SourceNote } from '@/components/ui';
@@ -23,6 +23,8 @@ const WORK_LABELS: Record<string, string> = {
 
 export default function ReadIndex() {
   const [view, setView] = useState<View>('text');
+  const [query, setQuery] = useState('');
+  const searching = terms(query).length > 0;
   const units = ['2', '3', '4', '5'] as UnitId[];
   const required = allPassages.filter((p) => p.required);
   const supplementary = allPassages.filter((p) => !p.required && !p.project);
@@ -65,15 +67,198 @@ export default function ReadIndex() {
         }
       />
 
-      <YourTexts />
+      <SearchBox query={query} onChange={setQuery} />
 
-      {view === 'text' ? <ByText /> : <ByUnit units={units} required={required} supplementary={supplementary} />}
+      {searching ? (
+        <SearchResults query={query} />
+      ) : (
+        <>
+          <YourTexts />
+          {view === 'text' ? <ByText /> : <ByUnit units={units} required={required} supplementary={supplementary} />}
+        </>
+      )}
 
       <SourceNote to="requiredReading">
         The required list is the CED&rsquo;s own. Latin texts are public domain, from The Latin
         Library and Perseus; nothing here is paraphrased or reconstructed.
       </SourceNote>
     </Page>
+  );
+}
+
+/* — Search ———————————————————————————————————————————————————————— */
+
+/** One character folded to its search form: lowercase, no macrons or other
+ *  marks, and j/v onto i/u, so "Iuno", "Jūnō" and "juno" all meet. */
+function foldChar(c: string): string {
+  return c
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/j/g, 'i')
+    .replace(/v/g, 'u');
+}
+function fold(s: string): string {
+  let out = '';
+  for (const c of s) out += foldChar(c);
+  return out;
+}
+function terms(q: string): string[] {
+  return fold(q).split(/[\s,;:]+/).filter(Boolean);
+}
+
+/** Wraps every occurrence of the terms in `text` in a mark. Matching runs on
+ *  the folded text, mapped back character by character, so a macron in the
+ *  Latin never breaks a match or shifts the highlight. */
+function Highlight({ text, ts }: { text: string; ts: string[] }) {
+  const chars = [...text];
+  let folded = '';
+  const owner: number[] = [];
+  chars.forEach((c, i) => {
+    const f = foldChar(c);
+    folded += f;
+    for (let k = 0; k < f.length; k++) owner.push(i);
+  });
+  const hit = new Array<boolean>(chars.length).fill(false);
+  for (const t of ts) {
+    let from = 0;
+    for (;;) {
+      const at = folded.indexOf(t, from);
+      if (at === -1) break;
+      for (let k = at; k < at + t.length; k++) hit[owner[k]] = true;
+      from = at + t.length;
+    }
+  }
+  const parts: ReactNode[] = [];
+  let i = 0;
+  while (i < chars.length) {
+    let j = i;
+    while (j < chars.length && hit[j] === hit[i]) j++;
+    const run = chars.slice(i, j).join('');
+    parts.push(hit[i] ? <mark key={i} className="search-hit">{run}</mark> : run);
+    i = j;
+  }
+  return <>{parts}</>;
+}
+
+type Hit = { p: Passage; score: number; line?: { n: number; latin: string } };
+
+/** Every passage, Course Project included, indexed once: its citation,
+ *  title, author and work, themes and summary, and each line of the Latin. */
+const SEARCH_INDEX = allPassages.map((p) => ({
+  p,
+  meta: fold([p.citation, p.title, authorLabel(p), WORK_LABELS[p.work] ?? p.work, p.salutation ?? '', p.project ? `course project ${p.project}` : '', p.cedReading ? `reading ${p.cedReading}` : '', `unit ${p.unit}`].join(' · ')),
+  about: fold([...p.themes, p.summary].join(' · ')),
+  lines: p.lines.map((l) => ({ l, f: fold(l.latin) })),
+}));
+
+function search(query: string): Hit[] {
+  const ts = terms(query);
+  if (ts.length === 0) return [];
+  const hits: Hit[] = [];
+  for (const { p, meta, about, lines } of SEARCH_INDEX) {
+    const all = `${meta} ${about} ${lines.map((x) => x.f).join(' ')}`;
+    if (!ts.every((t) => all.includes(t))) continue;
+    // Title and citation matches first, then themes and summary, then the
+    // Latin, where the line that holds the most terms is shown.
+    let score = 0;
+    if (ts.every((t) => meta.includes(t))) score = 3;
+    else if (ts.every((t) => meta.includes(t) || about.includes(t))) score = 2;
+    let best: Hit['line'];
+    let bestCount = 0;
+    for (const { l, f } of lines) {
+      const c = ts.filter((t) => f.includes(t)).length;
+      if (c > bestCount) {
+        best = l;
+        bestCount = c;
+        if (c === ts.length) break;
+      }
+    }
+    hits.push({ p, score, line: score < 3 ? best : undefined });
+  }
+  // Ties in reading order: by work as the contents list them, then book,
+  // letter and line.
+  const rank = (w: string) => {
+    const i = WORK_ORDER.indexOf(w);
+    return i === -1 ? WORK_ORDER.length : i;
+  };
+  return hits.sort(
+    (a, b) =>
+      b.score - a.score ||
+      rank(a.p.work) - rank(b.p.work) ||
+      a.p.book - b.p.book ||
+      (a.p.letter ?? 0) - (b.p.letter ?? 0) ||
+      (a.p.lines[0]?.n ?? 0) - (b.p.lines[0]?.n ?? 0),
+  );
+}
+
+function SearchBox({ query, onChange }: { query: string; onChange: (q: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  // "/" jumps to the search, as on most reading sites, unless the reader is
+  // already typing somewhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      e.preventDefault();
+      ref.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  return (
+    <div className="relative mb-10">
+      <input
+        ref={ref}
+        type="search"
+        className="input"
+        style={{ paddingRight: '2.75rem' }}
+        placeholder="Search passages: a title, a citation like 4.305, a theme, or Latin words…"
+        value={query}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') onChange('');
+        }}
+        aria-label="Search the passages"
+        enterKeyHint="search"
+        autoComplete="off"
+        spellCheck={false}
+      />
+      {!query && (
+        <span className="kbd pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 sm:inline-flex" aria-hidden="true">
+          /
+        </span>
+      )}
+    </div>
+  );
+}
+
+function SearchResults({ query }: { query: string }) {
+  const hits = useMemo(() => search(query), [query]);
+  const ts = terms(query);
+  return (
+    <section className="mb-12" aria-live="polite">
+      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b pb-3" style={{ borderColor: 'var(--rule)' }}>
+        <h2 className="rubric">
+          {hits.length === 0 ? 'No passages found' : `${hits.length} ${hits.length === 1 ? 'passage' : 'passages'}`}
+        </h2>
+        <span style={{ fontFamily: 'var(--font-latin)', fontSize: '1.0625rem', color: 'var(--fg-muted)' }}>
+          Macrons and j/v don&rsquo;t matter
+        </span>
+      </div>
+      {hits.length === 0 ? (
+        <p className="measure py-4" style={{ fontFamily: 'var(--font-latin)', fontSize: '1.0625rem', lineHeight: 1.55, color: 'var(--ink2)', margin: 0 }}>
+          Nothing on the reading list matches every word of that. Try fewer words, or part of one.
+        </p>
+      ) : (
+        <ul>
+          {hits.map((h) => (
+            <PassageRow key={h.p.id} p={h.p} ts={ts} line={h.line} />
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -332,11 +517,23 @@ function ByUnit({
  *  view interleaves required and supplementary passages together, but
  *  turned off inside the by-unit view's own "Supplementary" section, where
  *  the section heading already says as much. */
-function PassageRow({ p, tag = true }: { p: Passage; tag?: boolean }) {
+function PassageRow({
+  p,
+  tag = true,
+  ts,
+  line,
+}: {
+  p: Passage;
+  tag?: boolean;
+  /** Search terms to highlight, and the line of Latin that matched. */
+  ts?: string[];
+  line?: { n: number; latin: string };
+}) {
+  const mark = (text: string) => (ts ? <Highlight text={text} ts={ts} /> : text);
   return (
     <li>
       <Link
-        href={`/read/${p.id}`}
+        href={line ? `/read/${p.id}#line-${line.n}` : `/read/${p.id}`}
         className="row-hover -mx-3 flex flex-wrap items-baseline gap-x-5 gap-y-1 border-b px-3 py-4"
         style={{ borderColor: 'var(--hair)' }}
       >
@@ -349,7 +546,7 @@ function PassageRow({ p, tag = true }: { p: Passage; tag?: boolean }) {
             minWidth: '9rem',
           }}
         >
-          {p.project ? `${authorLabel(p)}, ${p.citation}` : p.citation}
+          {mark(p.project ? `${authorLabel(p)}, ${p.citation}` : p.citation)}
         </span>
         {/* A 10rem basis, not 0: on a phone the title then drops to its own
             line instead of being squeezed beside the citation and spilling
@@ -362,7 +559,7 @@ function PassageRow({ p, tag = true }: { p: Passage; tag?: boolean }) {
             color: 'var(--ink2)',
           }}
         >
-          {p.title}
+          {mark(p.title)}
         </span>
         <span className="slab-sm flex shrink-0 items-baseline gap-3">
           {tag && !p.required && !p.project && <span style={{ color: 'var(--gilt)' }}>supplementary</span>}
@@ -375,6 +572,17 @@ function PassageRow({ p, tag = true }: { p: Passage; tag?: boolean }) {
           </span>
           <span>{p.wordCount} words</span>
         </span>
+        {line && (
+          <span
+            className="basis-full"
+            style={{ fontFamily: 'var(--font-latin)', fontSize: '1.0625rem', lineHeight: 1.5, color: 'var(--fg-muted)', textWrap: 'pretty' }}
+          >
+            <span className="slab-sm mr-2" style={{ color: 'var(--fg-faint)' }}>
+              {citesByLine(p) ? 'line' : '§'} {line.n}
+            </span>
+            {mark(line.latin)}
+          </span>
+        )}
       </Link>
     </li>
   );

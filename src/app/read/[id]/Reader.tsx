@@ -185,6 +185,7 @@ export default function Reader({
   const verseRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   const printRef = useRef<HTMLDivElement>(null);
+  const railRef = useRef<HTMLOListElement>(null);
 
   useEffect(() => setMounted(true), []);
   useEffect(() => {
@@ -663,6 +664,77 @@ export default function Reader({
    *  College Board's line numbers) rather than in numbered sections. */
   const lined = passage.imported ? Boolean(passage.lineLayout) : citesByLine(passage);
   const side = englishView === 'side' && hasEnglish;
+  const rail = englishView === 'rail' && hasEnglish;
+
+  /* The English in the margin, lined up with the Latin: each line starts
+     level with its own line of the text where it can, and otherwise as soon
+     after the line before it as there is room. The first therefore starts
+     with the first line of the Latin rather than at the top of the margin.
+     Only while the margin sits beside the text (lg and up); below that it
+     is under the text and simply runs on. */
+  useLayoutEffect(() => {
+    const list = railRef.current;
+    const verse = verseRef.current;
+    if (!rail || !list || !verse) return;
+    const wide = window.matchMedia('(min-width: 1024px)');
+    let frame = 0;
+    const align = () => {
+      const items = [...list.querySelectorAll<HTMLElement>(':scope > li[data-en-n]')];
+      items.forEach((li) => (li.style.marginTop = ''));
+      if (!wide.matches) return;
+      const minGap = 8;
+      let prevBottom = -Infinity;
+      for (const li of items) {
+        const row = verse.querySelector<HTMLElement>(`[data-line-n="${li.dataset.enN}"]`);
+        const latin = row?.querySelector<HTMLElement>('.latin, .latin-verse');
+        const en = li.querySelector<HTMLElement>('.line-english');
+        if (!latin || !en) continue;
+        // Centre the English's first line on the Latin's first line, so the
+        // two sit on (near enough) the same baseline despite their sizes.
+        const lhLatin = parseFloat(getComputedStyle(latin).lineHeight) || 0;
+        const lhEn = parseFloat(getComputedStyle(en).lineHeight) || 0;
+        const target = latin.getBoundingClientRect().top + (lhLatin - lhEn) / 2;
+        const top = li.getBoundingClientRect().top;
+        const floor = prevBottom === -Infinity ? top : prevBottom + minGap;
+        const want = Math.max(target, floor);
+        if (want > top) li.style.marginTop = `${want - top}px`;
+        prevBottom = li.getBoundingClientRect().bottom;
+      }
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(align);
+    };
+    align();
+    // The Latin reflows with the window, the type size, the fonts arriving
+    // and cold-read spacing; re-measure whenever it changes size.
+    const ro = new ResizeObserver(schedule);
+    ro.observe(verse);
+    wide.addEventListener('change', schedule);
+    document.fonts?.ready.then(schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+      wide.removeEventListener('change', schedule);
+      list.querySelectorAll<HTMLElement>(':scope > li').forEach((li) => (li.style.marginTop = ''));
+    };
+  }, [rail, passage.id]);
+
+  /* Arriving from a search result (#line-12): bring that line into view
+     and mark it for a moment. */
+  useEffect(() => {
+    const m = /^#line-(\d+)$/.exec(window.location.hash);
+    if (!m) return;
+    const t = window.setTimeout(() => {
+      const el = verseRef.current?.querySelector<HTMLElement>(`[data-line-n="${m[1]}"]`);
+      if (!el) return;
+      el.scrollIntoView({ block: 'center' });
+      el.classList.add('line-found');
+      window.setTimeout(() => el.classList.remove('line-found'), 2400);
+    }, 350);
+    return () => window.clearTimeout(t);
+  }, [passage.id]);
+
   /** The page shows none of the reader's own marks: a cold read, unless a
    *  study sheet is being printed. */
   const bare = coldRead && printing !== 'study';
@@ -897,7 +969,7 @@ export default function Reader({
                 <div
                   key={`${line.n}-${li}`}
                   data-line-n={line.n}
-                  className={`group relative flex gap-5 ${lineMarks.some((m) => m.role !== 'clause') ? 'line-marked' : ''}`}
+                  className={`group relative flex gap-3 sm:gap-5 ${lineMarks.some((m) => m.role !== 'clause') ? 'line-marked' : ''}`}
                   style={{ marginBottom: lined ? (side ? '0.625rem' : '0.375rem') : '1.15rem' }}
                 >
                   <button
@@ -912,8 +984,8 @@ export default function Reader({
                       }
                       toggleFlaggedLine(passage.id, line.n);
                     }}
-                    className="verse-num transition-colors"
-                    style={{ lineHeight: 2.6, color: isFlagged ? 'var(--gilt)' : 'var(--fg-faint)' }}
+                    className="verse-num self-start transition-colors print:self-auto"
+                    style={{ lineHeight: 'calc(1.3125rem * var(--ls) * 1.85)', color: isFlagged ? 'var(--gilt)' : 'var(--fg-faint)' }}
                     title={mode === 'markup' ? 'Select the whole line' : isFlagged ? 'Unflag this line' : 'Flag this line as hard'}
                     aria-pressed={mode === 'markup' ? undefined : isFlagged}
                   >
@@ -922,7 +994,7 @@ export default function Reader({
 
                   <div className="line-row min-w-0 flex-1">
                     <p
-                      className={isVerse ? 'latin-verse' : 'latin'}
+                      className={`${isVerse ? 'latin-verse' : 'latin'} ${lined ? 'line-balanced' : ''}`}
                       style={{
                         margin: 0,
                         boxShadow: isFlagged ? 'inset 0 -0.42em 0 color-mix(in srgb, var(--gilt) 22%, transparent)' : undefined,
@@ -1060,10 +1132,10 @@ export default function Reader({
                     </button>
                   </div>
                   {englishView === 'rail' ? (
-                    <ol className="flex flex-col gap-2 pl-0" style={{ listStyle: 'none', margin: 0 }}>
+                    <ol ref={railRef} className="flex flex-col gap-2 pl-0" style={{ listStyle: 'none', margin: 0 }}>
                       {passage.lines.map((l) =>
                         english?.[l.n] ? (
-                          <li key={l.n} className="flex gap-3">
+                          <li key={l.n} data-en-n={l.n} className="flex items-baseline gap-3">
                             <button
                               type="button"
                               className="slab-sm shrink-0"
