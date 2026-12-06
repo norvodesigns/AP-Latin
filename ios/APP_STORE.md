@@ -132,6 +132,16 @@ opening of the Aeneid set faintly as a manuscript page, in the app's parchment a
 words over the art, since the App Store sets the app's name over it; the middle third holds
 everything that matters, so a crop still works.
 
+## What's New (1.2.2)
+
+Paste into App Store Connect > the 1.2.2 version > What's New in This Version. 1.2.1 is live on the
+App Store, so Apple takes no more builds under that number; 1.2.2 carries the reading added since.
+
+> New in the Reading Room:
+>
+> • Catullus 7 and 85 join Catullus 5.
+> • The four 2026–27 Course Project passages, fully glossed, with the 2025–26 set kept for practice.
+
 ## What's New (1.2.1)
 
 Paste into App Store Connect > the 1.2.1 version > What's New in This Version. There is no What's New
