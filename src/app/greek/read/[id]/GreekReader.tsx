@@ -6,6 +6,7 @@ import { useStore } from '@/store/useStore';
 import type { GreekGloss, GreekPassage, GreekToken } from '@/data/greek/types';
 import { describeTag, partOfSpeech, transliterate } from '@/lib/greek';
 import { BackLink, Page } from '@/components/ui';
+import SpeakButton from '@/components/greek/SpeakButton';
 
 interface Pick {
   line: number;
@@ -63,6 +64,7 @@ export default function GreekReader({
       <div className="no-print mb-6 flex flex-wrap items-center gap-2">
         <Toggle on={showEnglish} onClick={() => setShowEnglish((v) => !v)}>English</Toggle>
         <Toggle on={markKnown} onClick={() => setMarkKnown((v) => !v)}>Mark words I know</Toggle>
+        <SpeakButton text={passage.lines.map((l) => l.w.map((t) => t[0]).join(' ')).join(' ')} label="Read aloud" />
         {markKnown && (
           <span className="slab-sm" style={{ color: 'var(--fg-muted)' }}>
             You know {Math.round(knownShare * 100)}% of the words here
@@ -109,7 +111,7 @@ export default function GreekReader({
           })}
         </article>
 
-        <aside className="mt-8 lg:mt-0">
+        <aside className="hidden lg:block">
           <div className="lg:sticky lg:top-6">
             {picked ? (
               <WordCard
@@ -125,6 +127,40 @@ export default function GreekReader({
           </div>
         </aside>
       </div>
+
+      {/* On a phone the word card rises from the bottom of the screen, over
+          the text, instead of waiting below the whole passage. */}
+      {picked && (
+        <>
+          <div className="lg:hidden" style={{ height: '16rem' }} aria-hidden="true" />
+          <div
+            className="no-print fixed inset-x-0 bottom-0 z-40 px-3 pb-3 lg:hidden"
+            style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+          >
+            <div className="relative mx-auto max-w-md rounded-[var(--r-sm)] shadow-lg" style={{ background: 'var(--bg-raised)' }}>
+              <button
+                type="button"
+                onClick={() => setPick(null)}
+                className="absolute right-2 top-2 rounded-full px-2 py-0.5"
+                style={{ color: 'var(--fg-muted)', fontSize: '1.25rem', lineHeight: 1 }}
+                aria-label="Close"
+              >
+                ×
+              </button>
+              <WordCard
+                token={picked}
+                gloss={glosses[picked[1]]}
+                vocabId={vocabIds[picked[1]]}
+                inDeck={known(picked[1])}
+                onAdd={(id) => seed([id])}
+              />
+            </div>
+          </div>
+        </>
+      )}
+      {!picked && (
+        <p className="slab-sm mt-6 lg:hidden" style={{ color: 'var(--fg-muted)' }}>Tap any word for its meaning and parsing.</p>
+      )}
 
       {passage.notice && passage.notice.length > 0 && (
         <section className="mt-10 border-t pt-6" style={{ borderColor: 'var(--rule)' }}>
@@ -165,7 +201,10 @@ function WordCard({
   const parse = describeTag(tag);
   return (
     <div className="rounded-[var(--r-sm)] border p-4" style={{ borderColor: 'var(--rule-strong)' }} aria-live="polite">
-      <div lang="grc" style={{ fontFamily: 'var(--font-latin)', fontSize: '1.625rem', lineHeight: 1.2 }}>{form}</div>
+      <div className="flex flex-wrap items-center gap-3 pr-6">
+        <div lang="grc" style={{ fontFamily: 'var(--font-latin)', fontSize: '1.625rem', lineHeight: 1.2 }}>{form}</div>
+        <SpeakButton text={form} rate={0.7} />
+      </div>
       <div className="slab-sm mb-3" style={{ color: 'var(--fg-faint)' }}>{transliterate(form)}</div>
       <div className="slab-sm" style={{ color: 'var(--fg-muted)' }}>Dictionary form</div>
       <div lang="grc" style={{ fontFamily: 'var(--font-latin)', fontSize: '1.25rem' }}>{gloss?.e ?? lemma}</div>

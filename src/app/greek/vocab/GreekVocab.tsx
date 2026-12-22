@@ -1,5 +1,6 @@
 'use client';
 
+import SpeakButton from '@/components/greek/SpeakButton';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore, dueVocab } from '@/store/useStore';
 import type { GreekWord } from '@/data/greek/types';
@@ -82,13 +83,17 @@ export default function GreekVocab({ words }: { words: GreekWord[] }) {
           <div className="mx-auto max-w-xl text-center">
             <div className="rounded-[var(--r-md,10px)] border px-6 py-12" style={{ borderColor: 'var(--rule-strong)' }}>
               {toEnglish ? (
-                <div lang="grc" style={{ fontFamily: 'var(--font-latin)', fontSize: '2.5rem', lineHeight: 1.2 }}>{current.lemma}</div>
+                <>
+                  <div lang="grc" style={{ fontFamily: 'var(--font-latin)', fontSize: '2.5rem', lineHeight: 1.2 }}>{current.lemma}</div>
+                  <div className="mt-3"><SpeakButton text={current.lemma} rate={0.7} /></div>
+                </>
               ) : (
                 <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.75rem', lineHeight: 1.3 }}>{current.gloss}</div>
               )}
               {shown && (
                 <div className="mt-6 border-t pt-6" style={{ borderColor: 'var(--rule)' }}>
                   <div lang="grc" style={{ fontFamily: 'var(--font-latin)', fontSize: '1.5rem' }}>{current.entry}</div>
+                  {!toEnglish && <div className="my-2"><SpeakButton text={current.lemma} rate={0.7} /></div>}
                   <div className="slab-sm" style={{ color: 'var(--fg-faint)' }}>{transliterate(current.lemma)} · {partOfSpeech(current.pos)}</div>
                   <div className="mt-2" style={{ fontFamily: 'var(--font-serif)', fontSize: '1.25rem' }}>{current.gloss}</div>
                   <div className="slab-sm mt-2" style={{ color: 'var(--fg-muted)' }}>Used {current.freq.toLocaleString()} times in the New Testament</div>

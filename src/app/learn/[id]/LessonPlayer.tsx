@@ -20,6 +20,7 @@ import { checkBuild, checkTranslation, checkTyped, lessonScore } from '@/lib/les
 import { Page, BackLink, CalledOut, Panel } from '@/components/ui';
 import { Rich, plain } from '@/components/Rich';
 import { hasGreek } from '@/lib/greek';
+import SpeakButton from '@/components/greek/SpeakButton';
 
 type Phase = 'intro' | 'steps' | 'done';
 
@@ -251,6 +252,9 @@ function Intro({
                 <li key={w.latin} className="border-t py-2" style={{ borderColor: 'var(--rule)' }}>
                   <span className="latin" style={{ fontStyle: hasGreek(w.latin) ? 'normal' : 'italic' }}>{w.latin}</span>{' '}
                   <span style={{ color: 'var(--ink2)' }}>{w.english}</span>
+                  {hasGreek(w.latin) && (
+                    <span className="ml-2 inline-block align-middle"><SpeakButton text={w.latin.split(',')[0]} rate={0.7} label="Hear" /></span>
+                  )}
                   {w.derivatives && (
                     <span className="block" style={{ fontSize: '0.875rem', color: 'var(--fg-muted)' }}>
                       English: {w.derivatives.join(', ')}
@@ -455,6 +459,9 @@ function TeachView({ step, onContinue }: StepProps<TeachStep>) {
           {step.examples.map((e) => (
             <li key={e.la} className="border-l-2 pl-4" style={{ borderColor: 'var(--redborder, var(--accent))' }}>
               <div className="latin" style={{ fontSize: '1.3125rem' }}><Rich text={e.la} endings /></div>
+              {hasGreek(e.la) && (
+                <div className="my-1"><SpeakButton text={e.la.replace(/[|*]/g, '').replace(/\([^)]*\)\s*$/, '')} label="Hear" /></div>
+              )}
               <div style={{ ...prose, fontSize: '1.0625rem' }}>{e.en}</div>
               {e.note && <div style={{ fontSize: '0.9375rem', color: 'var(--fg-muted)' }}><Rich text={e.note} /></div>}
             </li>
@@ -499,6 +506,7 @@ function ReadView({ step, onContinue }: StepProps<ReadStep>) {
                 <span className="slab-sm" style={{ color: 'var(--fg-faint)' }}>tap for the translation</span>
               )}
             </button>
+            {hasGreek(l.la) && <div className="mt-1"><SpeakButton text={l.la.replace(/^\d+\s*/, '')} label="Hear" /></div>}
           </li>
         ))}
       </ol>
