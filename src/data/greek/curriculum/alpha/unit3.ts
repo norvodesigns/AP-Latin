@@ -1,5 +1,5 @@
 import type { CurriculumUnit } from '../../../curriculum/types.ts';
-import { lesson, word, teach, choice, typed, match, table, ex, vex, verse, verseRead, buildGreek, buildEnglish, translate } from '../helpers.ts';
+import { lesson, word, teach, choice, typed, match, table, ex, vex, verseRead, buildGreek, buildEnglish, translate } from '../helpers.ts';
 
 /** Alpha, Unit 3: the present active verb and the first declension. */
 export const unit: CurriculumUnit = {

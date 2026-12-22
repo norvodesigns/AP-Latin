@@ -1,5 +1,5 @@
 import type { CurriculumUnit } from '../../../curriculum/types.ts';
-import { lesson, word, teach, choice, typed, match, table, ex, vex, textRead, buildGreek, buildEnglish, translate } from '../helpers.ts';
+import { lesson, word, teach, choice, typed, match, table, ex, vex, textRead, buildEnglish, translate } from '../helpers.ts';
 
 /** Beta, Unit 2: the third declension. */
 export const unit: CurriculumUnit = {
