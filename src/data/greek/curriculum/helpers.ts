@@ -116,13 +116,13 @@ export const ex = (gr: string, en: string, note?: string): Example => ({ la: gr,
 /**
  * Multiple choice. Options are shown in the order given, so a course whose
  * right answers were mostly written first could be passed by always picking
- * the first: the right option is moved to a slot chosen from the prompt
- * (the same slot every build), the others keeping their order.
+ * the first: the right option goes to the next slot in turn (the same slot
+ * every build, since the course is built in order), the rest keeping their
+ * order.
  */
+let choices = 0;
 export function choice(prompt: string, options: string[], answer: number, explain: string, greek?: string): ChoiceStep {
-  let h = 0;
-  for (const c of prompt + (greek ?? '')) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const slot = h % options.length;
+  const slot = choices++ % options.length;
   const rest = options.filter((_, i) => i !== answer);
   const placed = [...rest.slice(0, slot), options[answer], ...rest.slice(slot)];
   return { kind: 'choice', prompt, options: placed, answer: slot, explain, ...(greek ? { latin: greek } : {}) };
@@ -266,7 +266,15 @@ export function verseRead(ref: string, title: string, opts: ReadOpts = {}): Read
 /** A one-verse example for a teaching card: the Greek and its English, with the reference. */
 export function vex(ref: string, english?: string, note?: string): Example {
   const v = verse(ref);
-  return { la: v.greek, en: `${english ?? v.english} (${v.cite})`, ...(note ? { note } : {}) };
+  return { la: v.greek, en: `${english ?? tidyQuotes(v.english)} (${v.cite})`, ...(note ? { note } : {}) };
+}
+
+/** Drop quote marks a verse lifted out of its passage leaves unpaired. */
+function tidyQuotes(s: string): string {
+  const opens = (s.match(/[“‘]/g) ?? []).length;
+  const closes = (s.match(/[”’](?![a-z])/g) ?? []).length;
+  if (opens === closes) return s;
+  return s.replace(/^[“‘]+/, '').replace(/(?<=[.,;:!?])[”’]+$/, '').trim();
 }
 
 /** The Greek of one line of a text, for a question to quote. */
