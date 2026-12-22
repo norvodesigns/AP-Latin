@@ -205,6 +205,10 @@ def load_gnt():
                 # The SBLGNT's text-critical marks (⸀ ⸂ ⸃ …) point to its
                 # apparatus, which we don't show: drop them.
                 text = re.sub('[\u2e00-\u2e0f]', '', text)
+                # MorphGNT files impersonal δεῖ, “it is necessary”, under
+                # δέω, “I bind”: give it its own headword.
+                if lemma == 'δέω' and fold(word) in ('δει', 'εδει', 'δεον', 'δεη'):
+                    lemma = 'δεῖ'
                 rows.append((int(bcv[2:4]), int(bcv[4:6]), nfc(text), nfc(lemma), gnt_tag(pos, parse)))
         books[b] = rows
     return books
