@@ -46,3 +46,4 @@ scripts/.cache/
 /ios/node_modules
 # Written on the EAS builder only: points ios/ at itself for Expo's signing step
 /ios/ios
+__pycache__/

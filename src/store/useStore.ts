@@ -11,6 +11,9 @@ export { LEGACY_COLOR, pigmentOf, stampOf, removedKey, REMOVED_CAP } from '@/lib
 export type { ImportedText, ImportedWord, AiGloss, ImportedMatch } from '@/lib/imports';
 
 export const STORE_VERSION = 1;
+
+/** Ids of the Greek course's words (src/data/greek/vocabulary.generated.ts). */
+export const GREEK_PREFIX = 'grc-';
 export const STORAGE_KEY = 'ap-latin-store';
 
 /** Exam date: Friday, 14 May 2027. Stored as a plain local date. */
@@ -359,7 +362,17 @@ export interface SyncableData {
   daily: Record<string, DailyResult>;
   /** Since 1.3: texts the reader imported into the Reading Room, by id. */
   importedTexts: Record<string, ImportedText>;
+  /**
+   * The Greek course's flashcards, by Greek word id ("grc-3056"), kept apart
+   * from the Latin deck so neither course's counts and due cards mix with the
+   * other's. Present only once there is a Greek card: the apps, which have no
+   * Greek course, keep a field they don't know as it is.
+   */
+  greekVocab?: Record<string, VocabCard>;
 }
+
+/** The two courses. */
+export type Course = 'latin' | 'greek';
 
 /* ------------------------------------------------------------------ */
 /* Store                                                              */
@@ -407,6 +420,11 @@ export interface StoreState {
   /** Texts the reader imported (typed, pasted or photographed), by id; a
    *  deleted one stays as a stub. Their marks live in `passages`. */
   importedTexts: Record<string, ImportedText>;
+  /** The Greek course's flashcards (see `SyncableData.greekVocab`). */
+  greekVocab: Record<string, VocabCard>;
+  /** Which course the app is showing. A choice on this device, not synced:
+   *  someone can study Greek on a laptop and Latin on a phone. */
+  course: Course;
 
   /**
    * The signed-in user's id, or null in solo mode / signed out. Sourced from
@@ -486,6 +504,11 @@ export interface StoreState {
   removeMark: (passageId: string, markId: string) => void;
 
   reviewVocab: (id: string, quality: number) => void;
+  /** A Greek flashcard reviewed (0–5, as `reviewVocab`). */
+  reviewGreekVocab: (id: string, quality: number) => void;
+  /** Greek words into the Greek deck, due today. */
+  seedGreekVocab: (ids: string[]) => void;
+  setCourse: (course: Course) => void;
   seedVocab: (ids: string[]) => void;
   /** A word was looked up in the Reading Room and resolved to `vocabId`; seeds it into rotation. */
   encounterWord: (vocabId: string, passageId: string) => void;
@@ -635,6 +658,8 @@ const initialState = {
   learner: null as LearnerProfile | null,
   daily: {} as Record<string, DailyResult>,
   importedTexts: {} as Record<string, ImportedText>,
+  greekVocab: {} as Record<string, VocabCard>,
+  course: 'latin' as Course,
   authUserId: null as string | null,
   lastSyncedUserId: null as string | null,
   lastSyncedAt: null as string | null,
@@ -945,6 +970,26 @@ export const useStore = create<StoreState>()(
           return { vocab: { ...s.vocab, [id]: sm2(card, quality) } };
         }),
 
+      reviewGreekVocab: (id, quality) =>
+        set((s) => {
+          const deck = s.greekVocab ?? {};
+          const card = deck[id] ?? newCard(id);
+          const d = today();
+          return {
+            greekVocab: { ...deck, [id]: sm2(card, quality) },
+            studyDays: s.studyDays.includes(d) ? s.studyDays : [...s.studyDays, d].slice(-800),
+          };
+        }),
+
+      seedGreekVocab: (ids) =>
+        set((s) => {
+          const next = { ...(s.greekVocab ?? {}) };
+          for (const id of ids) if (!next[id]) next[id] = newCard(id);
+          return { greekVocab: next };
+        }),
+
+      setCourse: (course) => set({ course }),
+
       setAuthUserId: (id) => set({ authUserId: id }),
       setLastSynced: (userId, at) => set({ lastSyncedUserId: userId, lastSyncedAt: at }),
       applySyncedData: (data) => set((s) => ({ ...s, ...data })),
@@ -1061,9 +1106,15 @@ export const useStore = create<StoreState>()(
           const d = today();
           const prev = s.lessons[lessonId];
           const best = Math.max(0, Math.min(1, score));
+          // Greek words ("grc-…") go to the Greek deck, the rest to the Latin.
           const vocab = { ...s.vocab };
-          for (const id of vocabIds) if (!vocab[id]) vocab[id] = newCard(id);
+          const greekVocab = { ...(s.greekVocab ?? {}) };
+          for (const id of vocabIds) {
+            const deck = id.startsWith(GREEK_PREFIX) ? greekVocab : vocab;
+            if (!deck[id]) deck[id] = newCard(id);
+          }
           return {
+            greekVocab,
             lessons: {
               ...s.lessons,
               [lessonId]: {
@@ -1082,15 +1133,18 @@ export const useStore = create<StoreState>()(
         set((s) => {
           const now = new Date().toISOString();
           const d = today();
-          const { lessonIds, vocabIds } = testOut(unitLessons, s.lessons, s.vocab);
+          // A Greek unit's words are checked against, and go to, the Greek deck.
+          const greek = unitLessons.some((l) => l.vocabIds.some((id) => id.startsWith(GREEK_PREFIX)));
+          const deck = greek ? (s.greekVocab ?? {}) : s.vocab;
+          const { lessonIds, vocabIds } = testOut(unitLessons, s.lessons, deck);
           const best = Math.max(0, Math.min(1, score));
           const lessons = { ...s.lessons };
           for (const id of lessonIds) lessons[id] = { completedAt: now, lastAt: now, best, attempts: 0 };
-          const vocab = { ...s.vocab };
+          const next = { ...deck };
           vocabIds.forEach((id, i) => {
-            vocab[id] = knownCard(id, i, d);
+            next[id] = knownCard(id, i, d);
           });
-          return { lessons, vocab };
+          return greek ? { lessons, greekVocab: next } : { lessons, vocab: next };
         }),
 
       setLearner: (profile) => set({ learner: profile }),
@@ -1253,6 +1307,7 @@ export function getSyncableData(s: SyncableData): SyncableData {
     learner: s.learner ?? null,
     daily: s.daily ?? {},
     importedTexts: s.importedTexts ?? {},
+    ...(s.greekVocab && Object.keys(s.greekVocab).length > 0 ? { greekVocab: s.greekVocab } : {}),
   };
 }
 

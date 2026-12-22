@@ -100,6 +100,11 @@ export function mergeSyncable(
     // Added with text import (1.3); either side may predate it. Per text,
     // the copy changed last wins, a deletion included.
     importedTexts: mergeImportedTexts(local.importedTexts ?? {}, cloud.importedTexts ?? {}),
+    // The Greek deck exists only once someone has a Greek card, so a record
+    // without one (every record before the Greek course) merges unchanged.
+    ...(local.greekVocab || cloud.greekVocab
+      ? { greekVocab: mergeVocab(local.greekVocab ?? {}, cloud.greekVocab ?? {}) }
+      : {}),
   };
 }
 

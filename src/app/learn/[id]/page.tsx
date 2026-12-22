@@ -1,23 +1,30 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ALL_LESSONS, lessonAfter, lessonPlace } from '@/data/curriculum';
+import { LATIN_EXAMS, latinExam } from '@/data/curriculum/exams';
 import { pathLessons } from '@/lib/path';
-import LessonPlayer from './LessonPlayer';
+import LessonPlayer, { type CourseLesson } from './LessonPlayer';
 
 export function generateStaticParams() {
-  return ALL_LESSONS.map((p) => ({ id: p.lesson.id }));
+  return [...ALL_LESSONS.map((p) => ({ id: p.lesson.id })), ...LATIN_EXAMS.map((e) => ({ id: e.exam.id }))];
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  const place = lessonPlace(id);
-  if (!place) return {};
-  const title = place.lesson.title.replace(/\*/g, '');
-  return { title: `${title} · Course`, description: place.lesson.summary.replace(/\*/g, '') };
+  const lesson = lessonPlace(id)?.lesson ?? latinExam(id)?.exam;
+  if (!lesson) return {};
+  const title = lesson.title.replace(/\*/g, '');
+  return { title: `${title} · Course`, description: lesson.summary.replace(/\*/g, '') };
 }
 
 export default async function LessonPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const exam = latinExam(id);
+  if (exam) {
+    // A level exam: graded, outside the course's own order.
+    const course: CourseLesson = { lesson: exam.exam, eyebrow: `${exam.level.title} · Level exam`, next: null, exam: true };
+    return <LessonPlayer course={course} />;
+  }
   const place = lessonPlace(id);
   if (!place) notFound();
   // Only this lesson goes to the browser, not the course it comes from.

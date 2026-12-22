@@ -17,7 +17,10 @@
  *     set in rubric red. The bar never shows.
  */
 
-export type LevelId = 'prima' | 'secunda' | 'tertia' | 'quarta' | 'quinta' | 'verba';
+export type LevelId =
+  | 'prima' | 'secunda' | 'tertia' | 'quarta' | 'quinta' | 'verba'
+  // The Greek course (src/data/greek/curriculum), built from the same parts.
+  | 'alpha' | 'beta' | 'gamma' | 'delta' | 'epsilon';
 
 /**
  * The course runs as two tracks side by side: the grammar levels, taken in
@@ -179,8 +182,8 @@ export interface BuildStep {
   prompt: string;
   /** The sentence to translate, shown above the tiles. */
   source: string;
-  /** Language of the tiles. */
-  lang: 'la' | 'en';
+  /** Language of the tiles: Latin, English, or (in the Greek course) Greek. */
+  lang: 'la' | 'en' | 'grc';
   answer: string[];
   extra: string[];
   anyOrder?: boolean;

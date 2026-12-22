@@ -10,15 +10,17 @@ import { supabaseConfigured } from '@/lib/supabase/config';
 /**
  * EB Garamond carries the Latin. The `latin-ext` subset is what supplies the
  * macron-bearing vowels (ā ē ī ō ū ȳ), so it is required, not optional.
+ * `greek` and `greek-ext` carry the Greek course: polytonic Greek (breathings,
+ * accents, iota subscripts) is all in greek-ext.
  */
 const ebGaramond = EB_Garamond({
-  subsets: ['latin', 'latin-ext'],
+  subsets: ['latin', 'latin-ext', 'greek', 'greek-ext'],
   display: 'swap',
   variable: '--font-eb-garamond',
 });
 
 const literata = Literata({
-  subsets: ['latin', 'latin-ext'],
+  subsets: ['latin', 'latin-ext', 'greek', 'greek-ext'],
   display: 'swap',
   variable: '--font-literata',
 });

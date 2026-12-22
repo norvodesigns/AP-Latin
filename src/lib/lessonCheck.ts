@@ -7,6 +7,7 @@
  */
 
 import type { BuildStep } from '@/data/curriculum/types';
+import { foldGreek, hasGreek } from './greek.ts';
 
 /**
  * Latin as typed, folded for comparison: ligatures spelled out, no macrons
@@ -50,8 +51,13 @@ export function foldEnglish(s: string): string {
     .join(' ');
 }
 
-/** A typed Latin answer: an ending, a form, a word. */
+/** A typed Latin answer: an ending, a form, a word. Greek answers (the
+ *  Greek course's) fold as Greek: accents and breathings don't count. */
 export function checkTyped(answer: string, accepted: string[]): boolean {
+  if (accepted.some(hasGreek)) {
+    const g = foldGreek(answer).replace(/^-/, '');
+    return g.length > 0 && accepted.some((x) => foldGreek(x).replace(/^-/, '') === g);
+  }
   const a = foldLatin(answer);
   return a.length > 0 && accepted.some((x) => foldLatin(x) === a);
 }
@@ -65,7 +71,12 @@ export function checkTranslation(answer: string, accepted: string[]): boolean {
 
 /** The tiles a student placed, in order, against a build step. */
 export function checkBuild(placed: string[], step: Pick<BuildStep, 'answer' | 'anyOrder' | 'lang'>): boolean {
-  const fold = step.lang === 'la' ? foldLatin : (s: string) => s.toLowerCase().replace(/[^a-z0-9']/g, '');
+  const fold =
+    step.lang === 'la'
+      ? foldLatin
+      : step.lang === 'grc'
+        ? foldGreek
+        : (s: string) => s.toLowerCase().replace(/[^a-z0-9']/g, '');
   const got = placed.map(fold);
   const want = step.answer.map(fold);
   if (got.length !== want.length) return false;

@@ -29,10 +29,37 @@ export const NAV: NavItem[] = [
   { href: '/context', label: 'Context & Culture', key: 'c', group: 'reference', blurb: 'Vergil, Augustan Rome, Pliny’s world' },
   { href: '/frq', label: 'FRQ Workshop', key: 'f', group: 'exam', blurb: 'All five free-response types, timed' },
   { href: '/exam', label: 'Practice Exam', key: 'e', group: 'exam', blurb: 'Full 52 MCQ + 5 FRQ, section timers' },
+  { href: '/grades', label: 'Grades', key: 'k', group: 'exam', blurb: 'Unit tests and level exams, and your grade in each course' },
   { href: '/laurels', label: 'Laurels', key: 'u', group: 'study', blurb: 'Achievements across everything you do here' },
   { href: '/plan', label: 'Study Plan', key: 'p', group: 'study', blurb: 'A schedule built from your exam date' },
   { href: '/settings', label: 'Settings', key: ',', group: 'reference', blurb: 'Theme, data export, AI usage meter' },
 ];
+
+/** The Greek course's sections, shown in place of the Latin ones while
+ *  Greek is the course the app is showing. */
+export const GREEK_NAV: NavItem[] = [
+  { href: '/', label: 'Dashboard', key: 'd', group: 'study', blurb: 'What to study next, your grade, cards due' },
+  { href: '/greek', label: 'Course', key: 'o', group: 'study', blurb: 'Koine Greek from the first letter: short lessons, in order', short: 'Course' },
+  { href: '/greek/read', label: 'Reading Room', key: 'r', group: 'study', blurb: 'The New Testament and the classics, every word glossed and parsed', short: 'Read' },
+  { href: '/greek/vocab', label: 'Vocabulary', key: 'v', group: 'drill', blurb: 'The words of the New Testament by frequency, on spaced repetition', short: 'Vocab' },
+  { href: '/greek/parse', label: 'Parsing drill', key: 'm', group: 'drill', blurb: 'Name the form of real words from the readings', short: 'Parse' },
+  { href: '/greek/grammar', label: 'Grammar', key: 'g', group: 'reference', blurb: 'Every paradigm and rule the course teaches' },
+  { href: '/grades', label: 'Grades', key: 'k', group: 'exam', blurb: 'Unit tests and level exams, and your grade in each course', short: 'Grades' },
+  { href: '/plan', label: 'Study Plan', key: 'p', group: 'study', blurb: 'Minutes a day and the days you study' },
+  { href: '/settings', label: 'Settings', key: ',', group: 'reference', blurb: 'Theme, data export, AI usage meter' },
+];
+
+/** The sections for a course. */
+export function navForCourse(course: 'latin' | 'greek'): NavItem[] {
+  return course === 'greek' ? GREEK_NAV : NAV;
+}
+
+/** Routes that belong to one course, so opening one makes it the course shown. */
+export function courseOfPath(pathname: string): 'latin' | 'greek' | null {
+  if (pathname === '/greek' || pathname.startsWith('/greek/')) return 'greek';
+  if (/^\/(learn|read|vocab|quiz|scansion|translate|sight|forge|grammar|devices|context|frq|exam|daily)(\/|$)/.test(pathname)) return 'latin';
+  return null;
+}
 
 /**
  * What the index says about the home screen depends on who is reading it —
@@ -40,9 +67,10 @@ export const NAV: NavItem[] = [
  * not sitting. Only the dashboard row differs, so this patches that one
  * entry rather than keeping a second copy of the whole list.
  */
-export function navFor(role: 'student' | 'teacher' | null): NavItem[] {
-  if (role !== 'teacher') return NAV;
-  return NAV.map((n) =>
+export function navFor(role: 'student' | 'teacher' | null, course: 'latin' | 'greek' = 'latin'): NavItem[] {
+  const nav = navForCourse(course);
+  if (role !== 'teacher') return nav;
+  return nav.map((n) =>
     n.href === '/'
       ? { ...n, blurb: 'Your classrooms, who is working, what is due' }
       : n,

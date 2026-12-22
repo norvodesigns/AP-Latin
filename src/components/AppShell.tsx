@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import dynamic from 'next/dynamic';
-import { NAV, NAV_GROUPS, navFor, type NavItem } from '@/lib/nav';
+import { NAV_GROUPS, navFor, navForCourse, courseOfPath, type NavItem } from '@/lib/nav';
 import { useStore, daysUntilExam, prefersDarkDefault } from '@/store/useStore';
 import { useStudyTimeSync } from '@/hooks/useStudyTimeSync';
 import { useCloudSync } from '@/hooks/useCloudSync';
@@ -34,6 +34,8 @@ const Onboarding = dynamic(() => import('./Onboarding'), { ssr: false });
  * row — each is either duplicated elsewhere or belongs in the index.
  */
 const PRIMARY = ['/learn', '/read', '/vocab', '/quiz', '/scansion'];
+/** The Greek course's five, shown while Greek is the course. */
+const GREEK_PRIMARY = ['/greek', '/greek/read', '/greek/vocab', '/greek/parse', '/grades'];
 
 export default function AppShell({
   children,
@@ -72,6 +74,16 @@ export default function AppShell({
 
   const theme = useStore((s) => s.theme);
   const setTheme = useStore((s) => s.setTheme);
+  const storedCourse = useStore((s) => s.course);
+  const setCourse = useStore((s) => s.setCourse);
+  // Before the store has loaded, the route decides (the server render can't
+  // know the stored choice); after, a course's own pages make it the course.
+  const pathCourse = courseOfPath(pathname);
+  const course = mounted ? (pathCourse ?? storedCourse ?? 'latin') : (pathCourse ?? 'latin');
+  useEffect(() => {
+    if (mounted && pathCourse && pathCourse !== storedCourse) setCourse(pathCourse);
+  }, [mounted, pathCourse, storedCourse, setCourse]);
+  const NAV = navForCourse(course);
 
   useEffect(() => setMounted(true), []);
 
@@ -235,7 +247,7 @@ export default function AppShell({
         window.setTimeout(() => setGPending(false), 1600);
       }
     },
-    [gPending, router, indexOpen, closeIndex],
+    [gPending, router, indexOpen, closeIndex, NAV],
   );
 
   useEffect(() => {
@@ -244,10 +256,10 @@ export default function AppShell({
   }, [onKey]);
 
   const days = daysUntilExam();
-  const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
+  const isActive = (href: string) => activeFor(pathname, href);
   const isAuthRoute = pathname.startsWith('/login') || pathname.startsWith('/signup');
 
-  const primaryItems = PRIMARY.map((href) => NAV.find((n) => n.href === href)).filter(
+  const primaryItems = (course === 'greek' ? GREEK_PRIMARY : PRIMARY).map((href) => NAV.find((n) => n.href === href)).filter(
     (n): n is (typeof NAV)[number] => Boolean(n),
   );
 
@@ -402,7 +414,9 @@ export default function AppShell({
       {indexOpen && (
         <SectionIndex
           pathname={pathname}
-          nav={navFor(profile?.role ?? null)}
+          nav={navFor(profile?.role ?? null, course)}
+          course={course}
+          onCourse={setCourse}
           days={days}
           mounted={mounted}
           theme={theme}
@@ -472,7 +486,11 @@ function SectionIndex({
   onOpenPalette,
   onClose,
   onDismiss,
+  course,
+  onCourse,
 }: {
+  course: 'latin' | 'greek';
+  onCourse: (c: 'latin' | 'greek') => void;
   pathname: string;
   /** Role-adjusted — a teacher's home screen is their classrooms. */
   nav: NavItem[];
@@ -487,7 +505,7 @@ function SectionIndex({
   /** Animated close, for dismissing the panel and staying put. */
   onDismiss: () => void;
 }) {
-  const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
+  const isActive = (href: string) => activeFor(pathname, href);
 
   return (
     <>
@@ -539,6 +557,11 @@ function SectionIndex({
             </span>
             <span className="kbd !hidden sm:!inline-flex ml-auto" aria-hidden="true">⌘K</span>
           </button>
+
+          <div className="mb-7 flex flex-wrap items-center gap-3 sm:mb-9">
+            <span className="slab-sm" style={{ color: 'var(--fg-muted)' }}>Course</span>
+            <CourseSwitch course={course} onCourse={(c) => { onCourse(c); onClose(); }} />
+          </div>
 
           <div className="grid gap-x-10 gap-y-7 sm:gap-y-9 sm:grid-cols-2 lg:grid-cols-4">
             {NAV_GROUPS.map((group) => (
@@ -691,5 +714,57 @@ function ThemeToggle({
         )}
       </svg>
     </button>
+  );
+}
+
+/** Whether a nav item is the current section. The Greek course's map is
+ *  active on its lessons too, but not on the Greek reading room. */
+function activeFor(pathname: string, href: string): boolean {
+  if (href === '/') return pathname === '/';
+  if (href === '/greek') return pathname === '/greek' || pathname.startsWith('/greek/learn');
+  return pathname.startsWith(href);
+}
+
+/** Latin or Greek: which course the app shows. Switching goes to that
+ *  course's map, where its lessons are, unless `stay`. */
+export function CourseSwitch({
+  course,
+  onCourse,
+  stay = false,
+}: {
+  course: 'latin' | 'greek';
+  onCourse: (c: 'latin' | 'greek') => void;
+  /** Switch in place (the dashboard), rather than going to the course map. */
+  stay?: boolean;
+}) {
+  const router = useRouter();
+  const pick = (c: 'latin' | 'greek') => {
+    onCourse(c);
+    if (!stay) router.push(c === 'greek' ? '/greek' : '/learn');
+  };
+  return (
+    <div role="radiogroup" aria-label="Course" className="inline-flex rounded-full border p-0.5" style={{ borderColor: 'var(--rule-strong)' }}>
+      {(['latin', 'greek'] as const).map((c) => (
+        <button
+          key={c}
+          type="button"
+          role="radio"
+          aria-checked={course === c}
+          onClick={() => pick(c)}
+          className="squish rounded-full px-3.5 py-1"
+          style={{
+            fontFamily: 'var(--font-sans)',
+            fontSize: '0.75rem',
+            fontWeight: 500,
+            letterSpacing: '0.08em',
+            textTransform: 'uppercase',
+            background: course === c ? 'var(--fg)' : 'transparent',
+            color: course === c ? 'var(--bg)' : 'var(--fg-muted)',
+          }}
+        >
+          {c === 'latin' ? 'Latin' : 'Greek'}
+        </button>
+      ))}
+    </div>
   );
 }

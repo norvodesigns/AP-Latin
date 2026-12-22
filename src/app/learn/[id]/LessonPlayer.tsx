@@ -19,6 +19,7 @@ import {
 import { checkBuild, checkTranslation, checkTyped, lessonScore } from '@/lib/lessonCheck';
 import { Page, BackLink, CalledOut, Panel } from '@/components/ui';
 import { Rich, plain } from '@/components/Rich';
+import { hasGreek } from '@/lib/greek';
 
 type Phase = 'intro' | 'steps' | 'done';
 
@@ -57,6 +58,17 @@ export interface CourseLesson {
   next: { id: string; title: string } | null;
   /** For a unit test: its unit's lessons, which a pass counts as done. */
   unitLessons?: PathLesson[];
+  /** Which course it belongs to; Latin when absent. */
+  course?: 'latin' | 'greek';
+  /** A level exam: graded, but passing it skips nothing. */
+  exam?: boolean;
+}
+
+/** Where a course's lessons, map and flashcards live. */
+export function courseRoutes(course: 'latin' | 'greek' = 'latin') {
+  return course === 'greek'
+    ? { lesson: (id: string) => `/greek/learn/${id}`, map: '/greek', vocab: '/greek/vocab' }
+    : { lesson: (id: string) => `/learn/${id}`, map: '/learn', vocab: '/vocab' };
 }
 
 /**
@@ -66,7 +78,8 @@ export interface CourseLesson {
  */
 export default function LessonPlayer({ course, session }: { course?: CourseLesson; session?: Session }) {
   const lesson = session?.lesson ?? course!.lesson;
-  const back = session?.back ?? { href: '/learn', label: 'Course', button: 'Back to the course' };
+  const routes = courseRoutes(course?.course);
+  const back = session?.back ?? { href: routes.map, label: 'Course', button: 'Back to the course' };
   const completeLesson = useStore((s) => s.completeLesson);
   const passUnitTest = useStore((s) => s.passUnitTest);
   const previous = useStore((s) => (session ? undefined : s.lessons[lesson.id]));
@@ -108,7 +121,7 @@ export default function LessonPlayer({ course, session }: { course?: CourseLesso
     else {
       completeLesson(lesson.id, s, lesson.words.flatMap((w) => (w.vocabId ? [w.vocabId] : [])));
       // A unit test passed counts its whole unit (src/lib/path.ts).
-      if (lesson.test && course?.unitLessons && testPassed(s)) passUnitTest(course.unitLessons, s);
+      if (lesson.test && !course?.exam && course?.unitLessons && testPassed(s)) passUnitTest(course.unitLessons, s);
     }
     setPhase('done');
     window.scrollTo({ top: 0 });
@@ -141,6 +154,7 @@ export default function LessonPlayer({ course, session }: { course?: CourseLesso
         lesson={lesson}
         next={session ? null : (course?.next ?? null)}
         session={session}
+        course={course}
         back={back}
         score={score}
         exerciseCount={exerciseCount}
@@ -235,7 +249,7 @@ function Intro({
             <ul className="flex flex-col pl-0" style={{ listStyle: 'none' }}>
               {lesson.words.map((w) => (
                 <li key={w.latin} className="border-t py-2" style={{ borderColor: 'var(--rule)' }}>
-                  <span className="latin" style={{ fontStyle: 'italic' }}>{w.latin}</span>{' '}
+                  <span className="latin" style={{ fontStyle: hasGreek(w.latin) ? 'normal' : 'italic' }}>{w.latin}</span>{' '}
                   <span style={{ color: 'var(--ink2)' }}>{w.english}</span>
                   {w.derivatives && (
                     <span className="block" style={{ fontSize: '0.875rem', color: 'var(--fg-muted)' }}>
@@ -267,6 +281,7 @@ function Done({
   lesson,
   next,
   session,
+  course,
   back,
   score,
   exerciseCount,
@@ -276,6 +291,7 @@ function Done({
   lesson: Lesson;
   next: CourseLesson['next'];
   session?: Session;
+  course?: CourseLesson;
   back: Session['back'];
   score: number;
   exerciseCount: number;
@@ -284,7 +300,11 @@ function Done({
 }) {
   const right = Object.values(firstTry).filter(Boolean).length;
   const deckWords = lesson.words.filter((w) => w.vocabId);
-  const verdict = score >= 0.9 ? 'Optimē!' : score >= 0.7 ? 'Bene!' : 'Satis.';
+  const routes = courseRoutes(course?.course);
+  const greek = course?.course === 'greek';
+  const verdict = greek
+    ? score >= 0.9 ? 'Ἄριστα!' : score >= 0.7 ? 'Καλῶς!' : 'Ἀρκεῖ.'
+    : score >= 0.9 ? 'Optimē!' : score >= 0.7 ? 'Bene!' : 'Satis.';
   const gloss = score >= 0.9 ? 'Excellent.' : score >= 0.7 ? 'Well done.' : 'Enough for now; it is worth another go.';
   return (
     <Page>
@@ -302,11 +322,18 @@ function Done({
         {deckWords.length > 0 && <Figure value={String(deckWords.length)} caption={deckWords.length === 1 ? 'word to your deck' : 'words to your deck'} />}
       </div>
       {session?.after}
-      {lesson.test && !session && (
+      {lesson.test && !session && course?.exam && (
+        <p className="measure mt-7" style={{ fontFamily: 'var(--font-latin)', fontSize: '1.0625rem', color: 'var(--ink2)' }}>
+          {`Your best score on this exam counts toward your course grade. `}
+          <Link href="/grades" className="link-rule">See your grades</Link>.
+        </p>
+      )}
+      {lesson.test && !session && !course?.exam && (
         <p className="measure mt-7" style={{ fontFamily: 'var(--font-latin)', fontSize: '1.0625rem', color: 'var(--ink2)' }}>
           {testPassed(score)
             ? 'Passed. Every lesson of the unit now counts as done, and its words are in your flashcards as words you know, a few coming back each day for the next three weeks.'
-            : `${Math.round(UNIT_TEST_PASS * 100)}% passes. The unit’s lessons are waiting, and the test is here whenever you want another go.`}
+            : `${Math.round(UNIT_TEST_PASS * 100)}% passes. The unit’s lessons are waiting, and the test is here whenever you want another go.`}{' '}
+          Your best score counts toward your course grade. <Link href="/grades" className="link-rule">See your grades</Link>.
         </p>
       )}
 
@@ -319,14 +346,14 @@ function Done({
 
       <div className="mt-9 flex flex-wrap items-center gap-4">
         {next ? (
-          <Link href={`/learn/${next.id}`} className="btn btn-primary" autoFocus>
+          <Link href={routes.lesson(next.id)} className="btn btn-primary" autoFocus>
             Next: {plain(next.title)} →
           </Link>
         ) : (
           <Link href={back.href} className="btn btn-primary">{back.button}</Link>
         )}
         {deckWords.length > 0 && (
-          <Link href="/vocab" className="btn">Review the words</Link>
+          <Link href={routes.vocab} className="btn">Review the words</Link>
         )}
         <button type="button" className="btn btn-ghost" onClick={session?.again?.onClick ?? onRetry}>
           {session?.again?.label ?? 'Do it again'}
@@ -719,7 +746,7 @@ function BuildView({ step, result, onAnswer, onContinue }: StepProps<BuildStep>)
   return (
     <div>
       <h2 className="measure mb-5" style={promptStyle}><Rich text={step.prompt} /></h2>
-      <p className={step.lang === 'la' ? 'mb-6' : 'latin mb-6'} style={{ fontFamily: 'var(--font-latin)', fontSize: '1.5rem', lineHeight: 1.35 }}>
+      <p className={step.lang === 'en' ? 'latin mb-6' : 'mb-6'} style={{ fontFamily: 'var(--font-latin)', fontSize: '1.5rem', lineHeight: 1.35 }}>
         {step.source}
       </p>
 
@@ -762,8 +789,8 @@ function BuildView({ step, result, onAnswer, onContinue }: StepProps<BuildStep>)
       {revealed && (
         <Feedback
           right={result}
-          correct={<span className={step.lang === 'la' ? 'latin' : undefined}>{step.answer.join(' ')}</span>}
-          explain={step.explain ?? (step.anyOrder && result ? 'Any order of these words is good Latin.' : undefined)}
+          correct={<span className={step.lang === 'en' ? undefined : 'latin'}>{step.answer.join(' ')}</span>}
+          explain={step.explain ?? (step.anyOrder && result ? `Any order of these words is good ${step.lang === 'grc' ? 'Greek' : 'Latin'}.` : undefined)}
           onContinue={onContinue}
         />
       )}
@@ -809,7 +836,7 @@ function MatchView({ step, result, onAnswer, onContinue }: StepProps<MatchStep>)
       opacity: isMatched ? 0.6 : 1,
       fontFamily: 'var(--font-latin)',
       fontSize: '1.125rem',
-      fontStyle: side === 'l' ? 'italic' : 'normal',
+      fontStyle: side === 'l' && !hasGreek(text) ? 'italic' : 'normal',
     };
     return (
       <button key={`${side}${i}`} type="button" disabled={isMatched || revealed} onClick={() => tap(side, i)}
