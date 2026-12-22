@@ -340,7 +340,7 @@ def tei_body(path):
     return root.find(f'.//{TEI}body')
 
 
-def text_of(el, skip=('note', 'bibl', 'head', 'del')):
+def text_of(el, skip=('note', 'bibl', 'head', 'del', 'reg')):
     """An element's text, notes and headings left out."""
     parts = []
 
@@ -431,7 +431,7 @@ def stephanus(path, first, last):
             flush()
             cur = e.attrib.get('n')
             buf = []
-        elif tag in ('note', 'bibl', 'head', 'del'):
+        elif tag in ('note', 'bibl', 'head', 'del', 'reg'):
             pass
         elif tag == 'label' or tag == 'speaker':
             # A speaker's name begins a new turn in the dialogue.
@@ -476,7 +476,7 @@ def english_lines(path, first, last, book=None):
             flush()
             cur = int(e.attrib['n']) if e.attrib.get('n', '').isdigit() else cur
             buf = []
-        elif tag in ('note', 'bibl', 'head'):
+        elif tag in ('note', 'bibl', 'head', 'reg'):
             pass
         else:
             if e.text:
@@ -591,6 +591,8 @@ def build_classical(forms):
             english = rekeyed
         if missing:
             all_missing[c['id']] = missing
+        # Perseus place names leave a space before the next stop: "Argos ,".
+        english = [dict(e, en=re.sub(r'\s+([,.;:!?])', r'\1', e['en'])) for e in english]
         passages.append(dict(
             id=c['id'], corpus='classical', author=c['author'], work=c['work'], title=c['title'],
             citation=citation, verse=verse, lines=aligned, english=english,
