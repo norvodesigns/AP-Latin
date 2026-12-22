@@ -31,6 +31,7 @@ import { GREEK_VOCAB } from '../vocabulary.generated.ts';
 import { NT_TEXTS } from '../nt.generated.ts';
 import { CLASSICAL_TEXTS } from '../classical.generated.ts';
 import { NT_LEXICON, CLASSICAL_LEXICON } from '../lexicon.generated.ts';
+import { COURSE_VERSES } from '../courseVerses.generated.ts';
 import type { GreekLine, GreekPassageText } from '../types.ts';
 
 const byLemma = new Map(GREEK_VOCAB.map((w) => [w.lemma, w]));
@@ -186,25 +187,9 @@ function englishFor(p: GreekPassageText, n: string): string {
   return p.english.find((e) => e.n === n)?.en ?? '';
 }
 
-/**
- * A reading step from one of the texts: the lines `from` to `to` (by their
- * numbers, "1" to "5", inclusive), each with its English, and a gloss for
- * every word not yet taught. `english` replaces the source's translation
- * line by line where a lesson wants a more literal one.
- */
-export function textRead(
-  id: string,
-  from: string,
-  to: string,
-  title: string,
-  opts: { intro?: string; english?: Record<string, string>; extraGloss?: Array<{ word: string; meaning: string }> } = {},
-): ReadStep {
-  const p = textById(id);
-  const a = p.lines.findIndex((l) => l.n === from);
-  const b = p.lines.findIndex((l) => l.n === to);
-  if (a < 0 || b < a) throw new Error(`Greek course: ${id} has no lines ${from}–${to}`);
-  const lines = p.lines.slice(a, b + 1);
-  const lex = p.corpus === 'nt' ? NT_LEXICON : CLASSICAL_LEXICON;
+/** Glosses for every lemma in `lines` the course hasn't taught yet. */
+function glossLines(lines: GreekLine[], corpus: 'nt' | 'classical'): Array<{ word: string; meaning: string }> {
+  const lex = corpus === 'nt' ? NT_LEXICON : CLASSICAL_LEXICON;
   const seen = new Set<string>();
   const gloss: Array<{ word: string; meaning: string }> = [];
   for (const l of lines) {
@@ -215,16 +200,73 @@ export function textRead(
       if (g) gloss.push({ word: lemma, meaning: g.g });
     }
   }
+  return gloss;
+}
+
+interface ReadOpts {
+  intro?: string;
+  /** A more literal English for some lines, by line number. */
+  english?: Record<string, string>;
+  extraGloss?: Array<{ word: string; meaning: string }>;
+}
+
+function readStep(title: string, lines: GreekLine[], english: (n: string) => string, corpus: 'nt' | 'classical', opts: ReadOpts): ReadStep {
+  const gloss = [...(opts.extraGloss ?? []), ...glossLines(lines, corpus)];
   return {
     kind: 'read',
     title,
     ...(opts.intro ? { intro: opts.intro } : {}),
-    lines: lines.map((l) => ({
-      la: lineText(l),
-      en: opts.english?.[l.n] ?? (englishFor(p, l.n) || '…'),
-    })),
-    ...(gloss.length || opts.extraGloss?.length ? { gloss: [...(opts.extraGloss ?? []), ...gloss] } : {}),
+    lines: lines.map((l) => ({ la: lineText(l), en: opts.english?.[l.n] ?? (english(l.n) || '…') })),
+    ...(gloss.length ? { gloss } : {}),
   };
+}
+
+/**
+ * A reading step from one of the reading-room texts: the lines `from` to
+ * `to` (by their numbers, "1" to "5", inclusive), each with its English, and
+ * a gloss for every word not yet taught.
+ */
+export function textRead(id: string, from: string, to: string, title: string, opts: ReadOpts = {}): ReadStep {
+  const p = textById(id);
+  const a = p.lines.findIndex((l) => l.n === from);
+  const b = p.lines.findIndex((l) => l.n === to);
+  if (a < 0 || b < a) throw new Error(`Greek course: ${id} has no lines ${from}–${to}`);
+  return readStep(title, p.lines.slice(a, b + 1), (n) => englishFor(p, n), p.corpus, opts);
+}
+
+/* ------------------------------------------------------------------ */
+/* Any verse of the New Testament, by reference                         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * A verse (or verses) of the New Testament, quoted from the SBL Greek New
+ * Testament by reference: "Jn 3:16", "Mk 1:1-3". The build script finds
+ * every `verse('…')` in the course and writes its text to
+ * courseVerses.generated.ts, so a new reference needs a rebuild
+ * (scripts/greek/build_greek_texts.py) before it works.
+ */
+export function verse(ref: string): { greek: string; english: string; cite: string; lines: GreekLine[] } {
+  const v = COURSE_VERSES[ref];
+  if (!v) throw new Error(`Greek course: no verse "${ref}"; rerun scripts/greek/build_greek_texts.py`);
+  return {
+    greek: v.lines.map(lineText).join(' '),
+    english: v.english.map((e) => e.en).join(' '),
+    cite: v.cite,
+    lines: v.lines,
+  };
+}
+
+/** A reading step of any verses of the New Testament, glossed like `textRead`. */
+export function verseRead(ref: string, title: string, opts: ReadOpts = {}): ReadStep {
+  const v = COURSE_VERSES[ref];
+  if (!v) throw new Error(`Greek course: no verse "${ref}"; rerun scripts/greek/build_greek_texts.py`);
+  return readStep(title, v.lines, (n) => v.english.find((e) => e.n === n)?.en ?? '', 'nt', opts);
+}
+
+/** A one-verse example for a teaching card: the Greek and its English, with the reference. */
+export function vex(ref: string, english?: string, note?: string): Example {
+  const v = verse(ref);
+  return { la: v.greek, en: `${english ?? v.english} (${v.cite})`, ...(note ? { note } : {}) };
 }
 
 /** The Greek of one line of a text, for a question to quote. */

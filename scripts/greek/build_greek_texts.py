@@ -218,6 +218,55 @@ def load_bsb():
     return out
 
 
+VERSE_REF = re.compile(r"\b(?:verse|verseRead|vex)\(\s*'([^'…]+)'")
+
+
+def parse_ref(ref):
+    """'Jn 3:16' or 'Jn 3:16-17' (or with an en dash) -> (book, chapter, first, last)."""
+    m = re.fullmatch(r'(\S+) (\d+):(\d+)(?:[-–](\d+))?', ref)
+    if not m or m.group(1) not in GNT_BOOKS:
+        die(f'course verse: cannot read the reference "{ref}" (write it like "Jn 3:16" or "Mk 1:1-3")')
+    a = int(m.group(3))
+    return m.group(1), int(m.group(2)), a, int(m.group(4) or a)
+
+
+def build_course_verses(gnt, bsb):
+    """Every verse(...) the Greek course quotes, from the SBLGNT with the BSB.
+
+    The lessons cite verses by reference (`verse('Jn 3:16')`); this finds them
+    all in the curriculum's source and writes their text, so the course quotes
+    the New Testament without ever typing it in.
+    """
+    refs = set()
+    for path in glob.glob(os.path.join(ROOT, 'src', 'data', 'greek', 'curriculum', '**', '*.ts'), recursive=True):
+        with open(path, encoding='utf-8') as fh:
+            refs.update(VERSE_REF.findall(fh.read()))
+    out = []
+    for ref in sorted(refs):
+        book, ch, v1, v2 = parse_ref(ref)
+        bi = GNT_BOOKS.index(book)
+        lines, english = [], []
+        for v in range(v1, v2 + 1):
+            words = [[t, l, m] for (c, vv, t, l, m) in gnt[book] if c == ch and vv == v]
+            en = bsb.get((BSB_BOOKS[bi], ch, v))
+            if not words or en is None:
+                die(f'course verse {ref}: no text for {book} {ch}:{v}')
+            lines.append(dict(n=str(v), w=words))
+            english.append(dict(n=str(v), en=en))
+        cite = f'{BOOK_NAMES[bi]} {ch}:{v1}' + (f'–{v2}' if v2 != v1 else '')
+        out.append(dict(ref=ref, cite=cite, lines=lines, english=english))
+    body = "import type { GreekLine, GreekEnglish } from './types';\n\n"
+    body += '/** Verses the Greek course quotes, by the reference it quotes them by. */\n'
+    body += 'export const COURSE_VERSES: Record<string, { cite: string; lines: GreekLine[]; english: GreekEnglish[] }> = {\n'
+    for v in out:
+        ls = ', '.join('{ n: %s, w: [%s] }' % (ts_string(l['n']), ', '.join('[%s]' % ', '.join(ts_string(x) for x in w) for w in l['w'])) for l in v['lines'])
+        es = ', '.join('{ n: %s, en: %s }' % (ts_string(e['n']), ts_string(e['en'])) for e in v['english'])
+        body += f'  {ts_string(v["ref"])}: {{ cite: {ts_string(v["cite"])}, lines: [{ls}], english: [{es}] }},\n'
+    body += '};\n'
+    write_ts('courseVerses.generated.ts', body)
+    return out
+
+
 def build_nt(gnt, bsb):
     passages = []
     for pid, book, ch, v1, v2, title in NT:
@@ -674,6 +723,7 @@ def main():
 
     nt = build_nt(gnt, bsb)
     write_ts('nt.generated.ts', passages_ts('NT_TEXTS', nt))
+    course_verses = build_course_verses(gnt, bsb)
 
     print('reading LSJ…')
     lsj = load_lsj()
@@ -689,7 +739,7 @@ def main():
     # The lexicon: a gloss for every lemma any reading uses.
     lex = {}
     unglossed = []
-    for corpus, ps in (('nt', nt), ('classical', classical)):
+    for corpus, ps in (('nt', nt + course_verses), ('classical', classical)):
         for p in ps:
             for l in p['lines']:
                 for (_, lemma, _) in l['w']:
