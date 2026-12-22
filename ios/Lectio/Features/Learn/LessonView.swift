@@ -38,6 +38,8 @@ struct LessonView: View {
     }
 
     private var isDaily: Bool { kind == .daily }
+    /// A lesson of the Greek course.
+    private var isGreek: Bool { model.content?.isGreekLesson(lesson.id) ?? false }
 
     /// Done, on the result screen: close the lesson. After a course lesson
     /// that's a natural pause, so the day's one full-screen ad (if the ad
@@ -51,7 +53,10 @@ struct LessonView: View {
 
     private var eyebrow: String {
         switch kind {
-        case .course: return "\(place.level.title) · Unit \(place.unit.n) · Lesson \(place.number)"
+        case .course:
+            let course = isGreek ? "Greek · " : ""
+            if place.isExam { return "\(course)\(place.level.title) · Level exam" }
+            return "\(course)\(place.level.title) · Unit \(place.unit.n) · \(lesson.isTest ? "Unit test" : "Lesson \(place.number)")"
         case .review: return "Review · from lessons you have finished"
         case .derivatives: return "Vocabulary · Latin inside English"
         case .sentences: return "Sentence builder · from the course"
@@ -166,10 +171,15 @@ struct LessonView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("New words").quietLabel().padding(.bottom, 8)
                         ForEach(lesson.words, id: \.latin) { w in
+                            let greekWord = LessonCheck.hasGreek(w.latin)
+                            let wordFont: Font = greekWord ? .latin(20, relativeTo: .body) : .latinItalic(19, relativeTo: .body)
                             Hairline(color: Palette.hair)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(Text(w.latin).font(.latinItalic(19, relativeTo: .body)).foregroundStyle(Palette.ink))  \(Text(w.english).foregroundStyle(Palette.ink2))")
+                                Text("\(Text(w.latin).font(wordFont).foregroundStyle(Palette.ink))  \(Text(w.english).foregroundStyle(Palette.ink2))")
                                     .font(.prose(.body))
+                                if greekWord {
+                                    SpeakButton(text: w.latin.components(separatedBy: ",")[0], rate: 0.7)
+                                }
                                 if let d = w.derivatives, !d.isEmpty {
                                     Text("English: \(d.joined(separator: ", "))").font(.footnote).foregroundStyle(Palette.inkMuted)
                                 }
@@ -284,13 +294,15 @@ struct LessonView: View {
     private var done: some View {
         let right = firstTry.values.filter { $0 }.count
         let deck = lesson.words.filter { $0.vocabId != nil }
-        let next = isSession ? nil : model.content?.course.after(lesson.id)
-        let (verdict, gloss) = score >= 0.9 ? ("Optimē!", "Excellent.") : score >= 0.7 ? ("Bene!", "Well done.") : ("Satis.", "Enough for now. It's worth another go.")
+        let next = isSession ? nil : model.lessonAfter(lesson.id)
+        let (latinVerdict, gloss) = score >= 0.9 ? ("Optimē!", "Excellent.") : score >= 0.7 ? ("Bene!", "Well done.") : ("Satis.", "Enough for now. It's worth another go.")
+        let verdict = isGreek ? (model.content?.greek?.verdict(score) ?? latinVerdict) : latinVerdict
+        let isExam = !isSession && place.isExam
         return ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 Text(doneLabel).rubricLabel()
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(verdict).font(.latinItalic(52, relativeTo: .largeTitle)).foregroundStyle(Palette.rubric)
+                    Text(verdict).font(isGreek ? .latin(52, relativeTo: .largeTitle) : .latinItalic(52, relativeTo: .largeTitle)).foregroundStyle(Palette.rubric)
                     Text(gloss).font(.prose(.title3)).foregroundStyle(Palette.inkMuted)
                 }
                 FigureRow {
@@ -298,8 +310,12 @@ struct LessonView: View {
                     Figure(value: "\(right) / \(exerciseCount)", caption: "right first time")
                     if !deck.isEmpty { Figure(value: "\(deck.count)", caption: deck.count == 1 ? "word to your deck" : "words to your deck") }
                 }
-                if lesson.isTest {
-                    let unit = model.content?.course.place(lesson.id)?.unit.title ?? "the unit"
+                if isExam {
+                    Label("Your best score on this exam counts toward your course grade. Take it again whenever you like.", systemImage: "graduationcap")
+                        .font(.prose(.body))
+                        .foregroundStyle(Palette.ink2)
+                } else if lesson.isTest {
+                    let unit = model.content?.lessonPlace(lesson.id)?.unit.title ?? "the unit"
                     Label {
                         Text(Path.testPassed(score)
                              ? "Passed. Every lesson of \(unit) now counts as done, and its words are in your flashcards as words you know, a few coming back each day for the next three weeks."
@@ -430,7 +446,7 @@ private struct FeedbackPanel: View {
         case .choice(let s): s.explain
         case .type(let s): s.explain
         case .translate(let s): s.explain
-        case .build(let s): s.explain ?? (s.anyOrder == true && right ? "Any order of these words is good Latin." : nil)
+        case .build(let s): s.explain ?? (s.anyOrder == true && right ? "Any order of these words is good \(s.lang == .grc ? "Greek" : "Latin")." : nil)
         case .match: right ? nil : "All matched in the end. The pairs you missed are worth a second look."
         default: nil
         }

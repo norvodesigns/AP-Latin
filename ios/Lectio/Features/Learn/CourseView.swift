@@ -34,9 +34,42 @@ private struct CourseMap: View {
     @State private var checking = false
 
     var body: some View {
+        @Bindable var model = model
         let done = model.courseDone
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if library?.greek != nil {
+                    Picker("Course", selection: $model.studyingGreek) {
+                        Text("Latin").tag(false)
+                        Text("Greek").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.top, 8)
+                    .accessibilityHint("Switches between the Latin and Greek courses")
+                }
+                if model.studyingGreek, let greek = library?.greek {
+                    GreekCourseMap(greek: greek, done: done)
+                } else {
+                    latinMap(done: done)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 40)
+            .frame(maxWidth: 760, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .ambientBackground()
+        .navigationTitle(model.studyingGreek && library?.greek != nil ? "Greek" : "Course")
+        .navigationDestination(for: GradesRoute.self) { GradesView(greek: $0.greek) }
+        .fullScreenCover(isPresented: $checking) {
+            LevelCheckView()
+                .environment(model)
+                .environment(\.library, library)
+        }
+    }
+
+    @ViewBuilder
+    private func latinMap(done: Set<String>) -> some View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Latin, from the first word")
                         .font(.system(.title, design: .serif))
@@ -48,6 +81,7 @@ private struct CourseMap: View {
                 .padding(.top, 8)
 
                 PathPanel(checking: $checking)
+                GradeLink(greek: false)
 
                 if library?.course.grammarLessons.isEmpty == false {
                     GlassPanel(title: "Practise") { PracticeRows() }
@@ -67,6 +101,7 @@ private struct CourseMap: View {
                             ForEach(level.units) { unit in
                                 UnitPanel(unit: unit, label: "\(level.title) · Unit \(unit.n)", isVocabulary: false, done: done, next: model.nextCourseLesson?.id)
                             }
+                            if let exam = library.latinExam(ofLevel: level.id) { ExamPanel(place: exam) }
                         }
                     case .vocabulary:
                         if let verba = library.course.vocabLevel {
@@ -81,19 +116,6 @@ private struct CourseMap: View {
                         }
                     }
                 }
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 40)
-            .frame(maxWidth: 760, alignment: .leading)
-            .frame(maxWidth: .infinity)
-        }
-        .ambientBackground()
-        .navigationTitle("Course")
-        .fullScreenCover(isPresented: $checking) {
-            LevelCheckView()
-                .environment(model)
-                .environment(\.library, library)
-        }
     }
 }
 
@@ -539,5 +561,129 @@ private struct LessonRow: View {
         if let record { return "\(Int((record.best * 100).rounded()))%" }
         if known { return "known" }
         return "\(lesson.minutes) min"
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Greek                                                               */
+/* ------------------------------------------------------------------ */
+
+/// The Greek course, the web's /greek: where to go next, the grade, and the
+/// levels, each closing with its exam.
+private struct GreekCourseMap: View {
+    @Environment(AppModel.self) private var model
+    let greek: GreekLibrary
+    let done: Set<String>
+
+    var body: some View {
+        let next = model.nextGreekLesson
+        let started = greek.course.lessons.contains { done.contains($0.lesson.id) }
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Koine Greek, from the alphabet up")
+                .font(.system(.title, design: .serif))
+                .foregroundStyle(Palette.ink)
+            Text("Short lessons that have you reading the New Testament as soon as possible, then Aesop, Plato, Herodotus and Homer. The words you learn join your Greek flashcards, every level ends in an exam, and your work adds up to a grade.")
+                .font(.prose(.body))
+                .foregroundStyle(Palette.inkMuted)
+        }
+        .padding(.top, 8)
+
+        if let next {
+            ContinueCard(place: next, first: !started)
+        } else {
+            GlassPanel(title: "Your path") {
+                Text("You have finished every Greek lesson. The reading room is yours.")
+                    .font(.prose(.callout))
+                    .foregroundStyle(Palette.inkMuted)
+            }
+        }
+        GradeLink(greek: true)
+
+        ForEach(greek.course.levels) { level in
+            LevelHeader(level: level)
+            ForEach(level.units) { unit in
+                UnitPanel(unit: unit, label: "\(level.title) · Unit \(unit.n)", isVocabulary: false, done: done, next: next?.id)
+            }
+            if let exam = greek.exam(ofLevel: level.id) { ExamPanel(place: exam) }
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Exams and grades                                                    */
+/* ------------------------------------------------------------------ */
+
+/// A level's exam: what it covers, the best score so far, and the button.
+private struct ExamPanel: View {
+    @Environment(AppModel.self) private var model
+    let place: LessonPlace
+
+    var body: some View {
+        let record = model.progress.lessons[place.lesson.id]
+        GlassPanel {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(place.level.title) · Level exam").rubricLabel()
+                    Text(rich: place.lesson.title)
+                        .font(.system(.title3, design: .serif))
+                        .foregroundStyle(Palette.ink)
+                    Text(record.map { "Best \(Int(($0.best * 100).rounded()))% · counts toward your grade" }
+                         ?? "\(place.lesson.exerciseCount) questions from the whole level · \(place.lesson.minutes) min · counts toward your grade")
+                        .font(.footnote)
+                        .foregroundStyle(Palette.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Button { model.openLesson(place.lesson.id) } label: {
+                    Label(record == nil ? "Take the exam" : "Again", systemImage: "graduationcap")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .glassButton()
+            }
+        }
+    }
+}
+
+/// Which course's grades to show.
+struct GradesRoute: Hashable {
+    let greek: Bool
+}
+
+/// The course grade at a glance, opening the grades screen.
+private struct GradeLink: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.library) private var library
+    let greek: Bool
+
+    var body: some View {
+        if let book = greek ? library?.greek?.gradebook : library?.latinGradebook {
+            let grade = book.grade(model.progress.lessons)
+            NavigationLink(value: GradesRoute(greek: greek)) {
+                HStack(spacing: 14) {
+                    Text(grade.letter ?? "–")
+                        .font(.system(size: 34, weight: .regular, design: .serif))
+                        .foregroundStyle(Palette.rubric)
+                        .frame(minWidth: 54)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Your grade").quietLabel()
+                        Text(grade.score.map { "\(Int(($0 * 100).rounded()))% · \(Int((grade.completion * 100).rounded()))% of the graded work done" }
+                             ?? "Finish a lesson to start your grade.")
+                            .font(.subheadline)
+                            .foregroundStyle(Palette.ink2)
+                            .multilineTextAlignment(.leading)
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.inkFaint)
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .lectioGlass(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows how your grade is made up")
+        }
     }
 }

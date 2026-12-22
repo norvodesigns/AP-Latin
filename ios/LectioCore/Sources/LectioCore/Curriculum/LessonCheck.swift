@@ -70,7 +70,46 @@ public enum LessonCheck {
         return out.joined(separator: " ")
     }
 
+    /// Whether a string has any Greek letter in it.
+    public static func hasGreek(_ s: String) -> Bool {
+        s.unicodeScalars.contains { isGreek($0) }
+    }
+
+    /// Greek as typed, folded for comparison: no accents, breathings, iota
+    /// subscripts or diaeresis; lower case; final sigma as σ; elision marks
+    /// and punctuation dropped; single spaces. The web's `foldGreek`
+    /// (src/lib/greek.ts).
+    public static func foldGreek(_ s: String) -> String {
+        var stripped = String.UnicodeScalarView()
+        for u in s.decomposedStringWithCanonicalMapping.unicodeScalars where !(0x300...0x36F).contains(u.value) {
+            stripped.append(u)
+        }
+        let lowered = String(stripped).precomposedStringWithCanonicalMapping.lowercased()
+        var out = String.UnicodeScalarView()
+        for u in lowered.unicodeScalars {
+            switch u.value {
+            case 0x3C2, 0x3F2: out.append(Unicode.Scalar(UInt32(0x3C3))!)  // ς ϲ -> σ
+            case 0x2BC, 0x2019, 0x1FBD, 0x1FBF, 0x27: break       // elision marks, apostrophes
+            default:
+                // Anything else, spaces included, separates words.
+                out.append(isGreek(u) || (0x61...0x7A).contains(u.value) ? u : " ")
+            }
+        }
+        return collapse(String(out))
+    }
+
+    private static func isGreek(_ u: Unicode.Scalar) -> Bool {
+        (0x370...0x3FF).contains(u.value) || (0x1F00...0x1FFF).contains(u.value)
+    }
+
+    /// A typed answer: an ending, a form, a word. Greek answers (the Greek
+    /// course's) fold as Greek: accents and breathings don't count.
     public static func checkTyped(_ answer: String, accepted: [String]) -> Bool {
+        if accepted.contains(where: hasGreek) {
+            let unDash = { (s: String) in s.hasPrefix("-") ? String(s.dropFirst()) : s }
+            let g = unDash(foldGreek(answer))
+            return !g.isEmpty && accepted.contains { unDash(foldGreek($0)) == g }
+        }
         let a = foldLatin(answer)
         return !a.isEmpty && accepted.contains { foldLatin($0) == a }
     }
@@ -82,9 +121,13 @@ public enum LessonCheck {
 
     /// The tiles placed, in order, against a build step.
     public static func checkBuild(_ placed: [String], step: BuildStep) -> Bool {
-        let isLatin = step.lang == BuildStep.Language.la
-        let got = placed.map { isLatin ? foldLatin($0) : foldTile($0) }
-        let want = step.answer.map { isLatin ? foldLatin($0) : foldTile($0) }
+        let fold: (String) -> String = switch step.lang {
+        case .la: foldLatin
+        case .grc: foldGreek
+        case .en: foldTile
+        }
+        let got = placed.map(fold)
+        let want = step.answer.map(fold)
         guard got.count == want.count else { return false }
         if step.anyOrder == true { return got.sorted() == want.sorted() }
         return got == want

@@ -776,6 +776,9 @@ import Testing
         let translation: [Check]
         let build: [Build]
         let score: [Score]
+        let foldGreek: [Fold]
+        let greekTyped: [Check]
+        let greekBuild: [Build]
     }
 
     @Test func checkingMatchesTheWebApp() throws {
@@ -790,6 +793,95 @@ import Testing
             #expect(LessonCheck.checkBuild(c.placed, step: step) == c.right, "build \(c.placed)")
         }
         for c in f.score { #expect(LessonCheck.score(right: c.right, of: c.total) == c.score) }
+        for c in f.foldGreek { #expect(LessonCheck.foldGreek(c.input) == c.output, "foldGreek(\(c.input))") }
+        for c in f.greekTyped { #expect(LessonCheck.checkTyped(c.answer, accepted: c.accepted) == c.right, "typed \(c.answer)") }
+        for c in f.greekBuild {
+            let step = BuildStep(lang: c.lang, answer: c.answer, anyOrder: c.anyOrder)
+            #expect(LessonCheck.checkBuild(c.placed, step: step) == c.right, "build \(c.placed)")
+        }
+    }
+}
+
+@Suite struct GreekTests {
+    @Test func theBundledGreekCourseDecodesAndHangsTogether() throws {
+        let library = try ContentLibrary(directory: Paths.content)
+        let greek = try #require(library.greek)
+        #expect(greek.course.levels.count == 5)
+        #expect(greek.course.lessons.count >= 80)
+        #expect(greek.exams.count == greek.course.levels.count)
+        #expect(!greek.course.lessons.flatMap(\.lesson.steps).contains(.unknown))
+        #expect(!greek.exams.flatMap(\.lesson.steps).contains(.unknown))
+        for place in greek.course.lessons + greek.exams {
+            for case .choice(let c) in place.lesson.steps { #expect(c.options.indices.contains(c.answer), "\(place.lesson.id)") }
+        }
+        let first = try #require(greek.course.lessons.first)
+        #expect(library.lessonPlace(first.lesson.id)?.lesson.id == first.lesson.id)
+        #expect(library.isGreekLesson(first.lesson.id))
+        #expect(!library.isGreekLesson("prima-1-1"))
+        #expect(greek.course.after(first.lesson.id) != nil)
+        let exam = try #require(greek.exams.first)
+        #expect(exam.isExam && library.isLevelExam(exam.lesson.id))
+        #expect(library.lessonPlace(exam.lesson.id)?.level.id == greek.course.levels.first?.id)
+        #expect(greek.verdict(0.95) != nil)
+    }
+
+    @Test func theReadingRoomHasGlossesAndParsings() throws {
+        let greek = try #require(try ContentLibrary(directory: Paths.content).greek)
+        #expect(greek.passages.count >= 30)
+        #expect(!greek.stages.isEmpty)
+        for p in greek.passages {
+            #expect(!p.lines.isEmpty, "\(p.id)")
+            for t in p.tokens where !t.tag.isEmpty { #expect(greek.describe(t.tag) != nil, "\(p.id) \(t.tag)") }
+        }
+        let words = greek.passages.flatMap(\.tokens).filter { !$0.lemma.isEmpty }
+        let glossed = words.filter { t in greek.passages.contains { $0.glosses[t.lemma] != nil } }
+        #expect(Double(glossed.count) / Double(words.count) > 0.95)
+        #expect(greek.vocab.count > 1000)
+        #expect(greek.word(lemma: greek.vocab[0].lemma)?.id == greek.vocab[0].id)
+    }
+
+    @Test func latinExamsAndGrades() throws {
+        let library = try ContentLibrary(directory: Paths.content)
+        #expect(library.latinExams.count >= 4)
+        let book = library.latinGradebook
+        #expect(book.exams.count == library.latinExams.count)
+        #expect(!book.tests.isEmpty)
+        let lesson = book.course.classwork[0], test = book.course.tests[0], exam = book.course.exams[0]
+        func r(_ best: Double, _ attempts: Int = 1) -> LessonProgress { LessonProgress(completedAt: "", lastAt: "", best: best, attempts: attempts) }
+        #expect(book.grade([:]).score == nil)
+        // Only classwork done: the grade is the classwork.
+        #expect(book.grade([lesson: r(0.8)]).score == 0.8)
+        // A lesson a unit test passed (no attempts) is not classwork.
+        #expect(book.grade([lesson: r(0.8, 0)]).score == nil)
+        // All three: weighted 20 / 45 / 35.
+        let g = book.grade([lesson: r(1), test: r(0.8), exam: r(0.6)])
+        #expect(g.score == 0.77)
+        #expect(g.letter == "C+")
+        #expect(Grades.letter(0.93) == "A" && Grades.letter(0.899) == "A−" && Grades.letter(0.59) == "F")
+    }
+
+    @Test func greekWordsGoToTheGreekDeck() {
+        var doc = ProgressDocument.blank()
+        doc.completeLesson("alpha-1-1", score: 1, vocabIds: ["grc-3056", "amo"])
+        #expect(doc.greekVocab["grc-3056"] != nil)
+        #expect(doc.vocab["grc-3056"] == nil)
+        #expect(doc.vocab["amo"] != nil)
+        doc.reviewGreekVocab("grc-3056", quality: 4)
+        #expect(doc.greekVocab["grc-3056"]?.reviews == 1)
+        // A Latin student's document gets no Greek deck.
+        var latin = ProgressDocument.blank()
+        latin.completeLesson("prima-1-1", score: 1, vocabIds: ["amo"])
+        #expect(latin.raw["greekVocab"] == nil)
+    }
+
+    @Test func theGreekDeckMergesCardByCard() {
+        var a = ProgressDocument.blank(), b = ProgressDocument.blank()
+        a.seedGreekVocab(["grc-1"])
+        b.seedGreekVocab(["grc-2"])
+        let merged = ProgressMerge.merge(local: a.raw, cloud: b.raw, cloudIsNewer: true)
+        #expect(merged.object("greekVocab").count == 2)
+        let none = ProgressMerge.merge(local: ProgressDocument.blank().raw, cloud: ProgressDocument.blank().raw, cloudIsNewer: true)
+        #expect(!none.contains("greekVocab"))
     }
 }
 

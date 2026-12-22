@@ -51,6 +51,13 @@ import { scansionLines } from '../src/data/scansion';
 import { COURSE, PLACEMENT, VOCAB_PLACEMENT } from '../src/data/curriculum';
 import { PARADIGMS } from '../src/data/forms';
 import { SENTENTIAE } from '../src/data/daily';
+import { LATIN_EXAMS } from '../src/data/curriculum/exams';
+import { GREEK_COURSE } from '../src/data/greek/curriculum';
+import { GREEK_EXAMS } from '../src/data/greek/curriculum/exams';
+import { GREEK_PASSAGES, STAGE_LABELS, glossesFor } from '../src/data/greek/passages';
+import { GREEK_VOCAB } from '../src/data/greek/vocabulary.generated';
+import { GREEK_VERDICTS } from '../src/data/greek/phrases';
+import { describeTag, partOfSpeech } from '../src/lib/greek';
 import { tokenize, lookup, disambiguateInContext } from '../src/lib/latin';
 import { EXAM_DATE, STORE_VERSION } from '../src/store/useStore';
 
@@ -97,6 +104,33 @@ function exportPassages() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Greek                                                               */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The Greek course, reading room and word list (greek.json). Each reading
+ * carries the glosses its words need, and every morphology tag used is
+ * spelled out once in `tags` ([part of speech, parsing]), so the app shows
+ * exactly what the website's word card shows without porting the parser.
+ */
+function exportGreek() {
+  const tags: Record<string, [string, string]> = {};
+  const passages = GREEK_PASSAGES.map((p) => {
+    for (const l of p.lines) for (const [, , tag] of l.w) tags[tag] ??= [partOfSpeech(tag), describeTag(tag)];
+    return { ...p, glosses: glossesFor(p) };
+  });
+  return {
+    levels: GREEK_COURSE,
+    exams: GREEK_EXAMS.map(({ exam, level }) => ({ levelId: level.id, exam })),
+    stages: Object.entries(STAGE_LABELS).map(([stage, label]) => ({ stage: Number(stage), label })),
+    passages,
+    vocab: GREEK_VOCAB,
+    tags,
+    verdicts: GREEK_VERDICTS,
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Files                                                               */
 /* ------------------------------------------------------------------ */
 
@@ -129,6 +163,9 @@ const files: Record<string, unknown> = {
   'translation.json': translationDrills,
   'scansion.json': scansionLines,
   'curriculum.json': { levels: COURSE, placement: PLACEMENT, vocabPlacement: VOCAB_PLACEMENT },
+  // The Latin level exams, graded like the Greek ones (src/lib/grades.ts).
+  'exams.json': { latin: LATIN_EXAMS.map(({ exam, level }) => ({ levelId: level.id, exam })) },
+  'greek.json': exportGreek(),
   'forms.json': { paradigms: PARADIGMS },
   'daily.json': { sententiae: SENTENTIAE },
   'meta.json': {

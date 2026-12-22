@@ -34,6 +34,11 @@ import { COURSE_SHAPE, LAUREL_SPECS, laurels, nextLaurel } from '../src/lib/laur
 import { weeklyRecap } from '../src/lib/recap';
 import { addDays, knownCard, knownVocabUnits, lessonKnown, nextWords, shakyLesson, testOut, KNOWN_INTERVAL, type PathLesson } from '../src/lib/path';
 import { tokenize } from '../src/lib/tokenize';
+import { foldGreek } from '../src/lib/greek';
+import { GREEK_LESSONS } from '../src/data/greek/curriculum';
+import { GREEK_VOCAB } from '../src/data/greek/vocabulary.generated';
+import { GREEK_PASSAGES } from '../src/data/greek/passages';
+import type { BuildStep, TypeStep } from '../src/data/curriculum/types';
 import type { ImportedText } from '../src/lib/imports';
 import type { VocabEntry } from '../src/data/types';
 
@@ -515,12 +520,46 @@ const buildCases = [
   { placed: ['fēmina', 'videt'], step: { answer: ['fēmina', 'puellam', 'videt'], lang: 'la', anyOrder: true } },
   { placed: ['in silvā', 'fēminae', 'ambulant'], step: { answer: ['fēminae', 'in silvā', 'ambulant'], lang: 'la', anyOrder: true } },
 ] as const;
+// Greek, all taken from the course and its readings (never typed here):
+// words with every kind of accent and breathing, capitals, punctuation,
+// and the course's own typed answers and Greek tile exercises.
+const unaccented = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC');
+const greekSteps = GREEK_LESSONS.flatMap((p) => p.lesson.steps);
+const greekTyped = greekSteps.filter((st): st is TypeStep => st.kind === 'type');
+const greekBuilds = greekSteps.filter((st): st is BuildStep => st.kind === 'build' && st.lang === 'grc');
+const greekInputs = [
+  ...new Set([
+    ...GREEK_VOCAB.slice(0, 200).flatMap((w) => [w.lemma, w.entry, w.lemma.toUpperCase()]),
+    ...GREEK_PASSAGES.slice(0, 3).flatMap((p) => p.lines.map((l) => l.w.map((t) => t[0]).join(' '))),
+    ...greekTyped.flatMap((st) => st.answers),
+    '', '  ', 'kai', '-ου',
+  ]),
+];
+const greekTypedCases = greekTyped.flatMap((st, i) => {
+  const other = greekTyped[(i + 1) % greekTyped.length].answers[0];
+  return [
+    { answer: unaccented(st.answers[0]), accepted: st.answers },
+    { answer: st.answers[0].toUpperCase(), accepted: st.answers },
+    { answer: `-${st.answers[0]}`, accepted: st.answers },
+    { answer: other, accepted: st.answers },
+  ];
+});
+const greekBuildCases = greekBuilds.flatMap((st) => [
+  { placed: st.answer, step: st },
+  { placed: st.answer.map(unaccented), step: st },
+  { placed: [...st.answer].reverse(), step: st },
+  { placed: st.answer.slice(1), step: st },
+]);
+
 const lessonCheckFixture = {
   foldLatin: latinInputs.map((input) => ({ input, output: foldLatin(input) })),
   foldEnglish: englishInputs.map((input) => ({ input, output: foldEnglish(input) })),
   typed: typedCases.map((c) => ({ ...c, right: checkTyped(c.answer, c.accepted) })),
   translation: translationCases.map((c) => ({ ...c, right: checkTranslation(c.answer, c.accepted) })),
   build: buildCases.map((c) => ({ placed: c.placed, answer: c.step.answer, lang: c.step.lang, anyOrder: 'anyOrder' in c.step ? c.step.anyOrder : false, right: checkBuild([...c.placed], { ...c.step, answer: [...c.step.answer] }) })),
+  foldGreek: greekInputs.map((input) => ({ input, output: foldGreek(input) })),
+  greekTyped: greekTypedCases.map((c) => ({ ...c, right: checkTyped(c.answer, c.accepted) })),
+  greekBuild: greekBuildCases.map((c) => ({ placed: c.placed, answer: c.step.answer, lang: c.step.lang, anyOrder: c.step.anyOrder ?? false, right: checkBuild(c.placed, c.step) })),
   score: [[0, 0], [3, 4], [7, 11], [11, 11], [2, 3]].map(([right, total]) => ({ right, total, score: lessonScore(right, total) })),
 };
 

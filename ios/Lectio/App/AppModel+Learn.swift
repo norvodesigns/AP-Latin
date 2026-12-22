@@ -58,6 +58,7 @@ extension AppModel {
     /// Quiz Engine. A beginner gets the course; someone already doing AP work
     /// (or who said so) keeps the quiz. The other is one tap away on Today.
     var courseInTabBar: Bool {
+        if studyingGreek { return true }
         if let track = progress.learner?.track { return track == .new || track == .some }
         if !progress.lessons.isEmpty { return true }
         let apWork = !progress.quizAttempts.isEmpty || !(progress.raw["passages"]?.objectValue?.isEmpty ?? true)
@@ -79,8 +80,30 @@ extension AppModel {
 
     /// Opens a lesson over whatever is on screen.
     func openLesson(_ id: String) {
-        guard let place = content?.course.place(id) else { return }
+        guard let place = content?.lessonPlace(id) else { return }
         activeLesson = place
+    }
+
+    /// The course lesson after this one (Latin or Greek), unit tests and
+    /// level exams aside.
+    func lessonAfter(_ id: String) -> LessonPlace? {
+        guard let content, !content.isLevelExam(id) else { return nil }
+        return content.courseHolding(id).after(id)
+    }
+
+    /* Greek */
+
+    /// The Greek lesson to do next.
+    var nextGreekLesson: LessonPlace? { content?.greek?.course.next(done: courseDone) }
+
+    /// The Greek flashcard deck.
+    var greekVocab: [String: VocabCard] { progress.greekVocab }
+
+    /// Greek lessons finished, and how many there are.
+    var greekProgress: (done: Int, total: Int) {
+        let lessons = content?.greek?.course.lessons.filter { !$0.lesson.isTest } ?? []
+        let done = courseDone
+        return (lessons.filter { done.contains($0.lesson.id) }.count, lessons.count)
     }
 
     /// Whether there are finished lessons for a review to draw on.
@@ -141,9 +164,12 @@ extension AppModel {
         }
         // A unit test passed counts its whole unit as done, and puts the
         // unit's words in the deck as known (Path.testOut).
-        let unitLessons: [PathLesson]? = lesson.isTest && Path.testPassed(score)
-            ? content?.course.place(lesson.id).flatMap { content?.course.pathLessons(ofUnit: $0.unit.id) }
-            : nil
+        // A level exam counts toward the grade but skips nothing.
+        var unitLessons: [PathLesson]? = nil
+        if lesson.isTest, Path.testPassed(score), let content, !content.isLevelExam(lesson.id) {
+            let course = content.courseHolding(lesson.id)
+            unitLessons = course.place(lesson.id).map { course.pathLessons(ofUnit: $0.unit.id) }
+        }
         update { doc in
             doc.completeLesson(lesson.id, score: score, vocabIds: lesson.vocabIds)
             if let unitLessons { doc.passUnitTest(unitLessons, score: score) }

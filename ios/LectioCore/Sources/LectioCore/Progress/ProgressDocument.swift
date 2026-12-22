@@ -78,6 +78,19 @@ public struct ProgressDocument: Sendable, Equatable {
 
     public func card(_ id: String) -> VocabCard? { raw.object("vocab")[id].flatMap(VocabCard.init(json:)) }
 
+    /// The Greek flashcard deck (ids "grc-…"), kept apart from the Latin one.
+    public var greekVocab: [String: VocabCard] {
+        var out: [String: VocabCard] = [:]
+        for (id, value) in raw.object(Self.greekDeck) {
+            if let card = VocabCard(json: value) { out[id] = card }
+        }
+        return out
+    }
+
+    /// The Greek deck's key in the document, and the prefix of its ids.
+    public static let greekDeck = "greekVocab"
+    public static let greekPrefix = "grc-"
+
     public func passage(_ id: String) -> PassageState {
         (try? raw.object("passages")[id]?.decode()) ?? PassageState()
     }
@@ -151,11 +164,30 @@ public struct ProgressDocument: Sendable, Equatable {
 
     /// Adds any of `ids` not already in rotation as new cards.
     public mutating func seedVocab(_ ids: [String], now: Date = Date()) {
-        var vocab = raw.object("vocab")
-        for id in ids where !vocab.contains(id) {
-            vocab[id] = try? JSONValue(encoding: VocabCard.new(id: id, now: now))
+        seed(ids, into: "vocab", now: now)
+    }
+
+    /// Grades one Greek card with SM-2, creating it first if need be, and
+    /// counts the day. The web's `reviewGreekVocab`.
+    public mutating func reviewGreekVocab(_ id: String, quality: Int, now: Date = Date(), calendar: Calendar = .current) {
+        let card = raw.object(Self.greekDeck)[id].flatMap(VocabCard.init(json:)) ?? .new(id: id, now: now)
+        updateRecord(in: Self.greekDeck, key: id, with: SpacedRepetition.review(card, quality: quality, now: now, calendar: calendar))
+        markStudied(now: now)
+    }
+
+    /// Adds Greek words not yet in the Greek deck, due today.
+    public mutating func seedGreekVocab(_ ids: [String], now: Date = Date()) {
+        // No empty deck written for a student who never studies Greek.
+        guard !ids.isEmpty else { return }
+        seed(ids, into: Self.greekDeck, now: now)
+    }
+
+    private mutating func seed(_ ids: [String], into deck: String, now: Date) {
+        var cards = raw.object(deck)
+        for id in ids where !cards.contains(id) {
+            cards[id] = try? JSONValue(encoding: VocabCard.new(id: id, now: now))
         }
-        raw["vocab"] = .object(vocab)
+        raw[deck] = .object(cards)
     }
 
     /// A word looked up while reading resolved to `vocabId`: seed it into
@@ -481,7 +513,9 @@ public struct ProgressDocument: Sendable, Equatable {
         var all = raw.object("lessons")
         all[lessonId] = try? JSONValue(encoding: progress)
         raw["lessons"] = .object(all)
-        seedVocab(vocabIds, now: now)
+        // Greek words ("grc-…") go to the Greek deck, the rest to the Latin.
+        seedVocab(vocabIds.filter { !$0.hasPrefix(Self.greekPrefix) }, now: now)
+        seedGreekVocab(vocabIds.filter { $0.hasPrefix(Self.greekPrefix) }, now: now)
         markStudied(now: now)
     }
 
@@ -509,7 +543,10 @@ public struct ProgressDocument: Sendable, Equatable {
     public mutating func passUnitTest(_ unitLessons: [PathLesson], score: Double, now: Date = Date()) {
         let stamp = StudyDates.isoTimestamp(now)
         let today = StudyDates.today(now)
-        var vocab = raw.object("vocab")
+        // A Greek unit's words are checked against, and go to, the Greek deck.
+        let greek = unitLessons.contains { $0.vocabIds.contains { $0.hasPrefix(Self.greekPrefix) } }
+        let deck = greek ? Self.greekDeck : "vocab"
+        var vocab = raw.object(deck)
         let out = Path.testOut(unitLessons, done: Set(lessons.keys), inDeck: Set(vocab.keys))
         let best = Swift.min(1, Swift.max(0, score))
         var all = raw.object("lessons")
@@ -520,7 +557,7 @@ public struct ProgressDocument: Sendable, Equatable {
         for (i, id) in out.vocabIds.enumerated() {
             vocab[id] = try? JSONValue(encoding: Path.knownCard(id: id, index: i, today: today))
         }
-        raw["vocab"] = .object(vocab)
+        raw[deck] = .object(vocab)
     }
 
     public mutating func setLearner(_ profile: LearnerProfile?) {

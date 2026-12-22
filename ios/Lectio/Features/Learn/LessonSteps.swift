@@ -117,6 +117,7 @@ private struct TeachCard: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(rich: e.la, endings: true).font(.latin(22, relativeTo: .title3)).foregroundStyle(Palette.ink)
                                 Text(e.en).font(.prose(.callout)).foregroundStyle(Palette.ink2)
+                                if LessonCheck.hasGreek(e.la) { SpeakButton(text: GreekSpeech.spoken(e.la)) }
                                 if let note = e.note {
                                     Text(rich: note).font(.footnote).foregroundStyle(Palette.inkMuted)
                                 }
@@ -205,6 +206,7 @@ private struct ReadCard: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint(shown.contains(i) ? "" : "Shows the translation")
+                if LessonCheck.hasGreek(line.la) { SpeakButton(text: GreekSpeech.spoken(line.la), label: "Hear") }
             }
             if let gloss = step.gloss, !gloss.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
@@ -288,7 +290,9 @@ private struct TypeExercise: View {
                 .padding(.vertical, 10)
                 .background(Palette.slip, in: .rect(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(focused ? Palette.ink : Palette.ruleStrong, lineWidth: focused ? 1.25 : 0.75))
-            Text("Macrons are optional when you type.").font(.caption2).foregroundStyle(Palette.inkFaint)
+            Text(step.answers.contains(where: LessonCheck.hasGreek)
+                 ? "Accents and breathings are optional when you type. Add a Greek keyboard in Settings, General, Keyboard."
+                 : "Macrons are optional when you type.").font(.caption2).foregroundStyle(Palette.inkFaint)
             if result == nil {
                 HStack(spacing: 10) {
                     Button("Check", action: check)
@@ -395,7 +399,7 @@ private struct BuildExercise: View {
         VStack(alignment: .leading, spacing: 16) {
             Prompt(text: step.prompt)
             Text(step.source)
-                .font(step.lang == .la ? .prose(.title2) : .latin(26, relativeTo: .title2))
+                .font(step.lang == .en ? .latin(26, relativeTo: .title2) : .prose(.title2))
                 .foregroundStyle(Palette.ink)
 
             VStack(alignment: .leading, spacing: 8) {
@@ -458,9 +462,17 @@ private struct BuildExercise: View {
         .accessibilityHint(isPlaced ? "Removes it from your sentence" : "Adds it to your sentence")
     }
 
+    private var tileFont: Font {
+        switch step.lang {
+        case .la: .latinItalic(20, relativeTo: .body)
+        case .grc: .latin(21, relativeTo: .body)
+        case .en: .prose(.body)
+        }
+    }
+
     private func tileLabel(_ tile: Tile) -> some View {
         Text(tile.text)
-            .font(step.lang == .la ? .latinItalic(20, relativeTo: .body) : .prose(.body))
+            .font(tileFont)
             .foregroundStyle(Palette.ink)
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
@@ -506,9 +518,11 @@ private struct MatchExercise: View {
         let isSelected = selected?.side == side && selected?.index == i
         let isWrong = wrong.map { side == .left ? $0.left == i : $0.right == i } ?? false
         let state: OptionState = isMatched ? .right : isWrong ? .wrong : isSelected ? .selected : .idle
+        let font: Font = side == .right ? .prose(.callout)
+            : LessonCheck.hasGreek(text) ? .latin(20, relativeTo: .body) : .latinItalic(19, relativeTo: .body)
         return OptionCard(state: state, action: { tap(side, i) }) {
             Text(text)
-                .font(side == .left ? .latinItalic(19, relativeTo: .body) : .prose(.callout))
+                .font(font)
                 .foregroundStyle(Palette.ink)
         }
         .disabled(isMatched || result != nil)

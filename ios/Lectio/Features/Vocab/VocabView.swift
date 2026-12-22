@@ -20,6 +20,20 @@ struct VocabView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.library) private var library
 
+    /// Greek flashcards for a student in the Greek course.
+    var body: some View {
+        if model.studyingGreek, library?.greek != nil {
+            GreekVocabView()
+        } else {
+            LatinVocabView()
+        }
+    }
+}
+
+private struct LatinVocabView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.library) private var library
+
     @State private var direction = VocabDirection.laEn
     @State private var unit: String?
     @State private var passageId: String?

@@ -20,6 +20,7 @@ import { checkBuild, checkTranslation, checkTyped, lessonScore } from '@/lib/les
 import { Page, BackLink, CalledOut, Panel } from '@/components/ui';
 import { Rich, plain } from '@/components/Rich';
 import { hasGreek } from '@/lib/greek';
+import { GREEK_VERDICTS } from '@/data/greek/phrases';
 import SpeakButton from '@/components/greek/SpeakButton';
 
 type Phase = 'intro' | 'steps' | 'done';
@@ -307,7 +308,7 @@ function Done({
   const routes = courseRoutes(course?.course);
   const greek = course?.course === 'greek';
   const verdict = greek
-    ? score >= 0.9 ? 'Ἄριστα!' : score >= 0.7 ? 'Καλῶς!' : 'Ἀρκεῖ.'
+    ? score >= 0.9 ? GREEK_VERDICTS[0] : score >= 0.7 ? GREEK_VERDICTS[1] : GREEK_VERDICTS[2]
     : score >= 0.9 ? 'Optimē!' : score >= 0.7 ? 'Bene!' : 'Satis.';
   const gloss = score >= 0.9 ? 'Excellent.' : score >= 0.7 ? 'Well done.' : 'Enough for now; it is worth another go.';
   return (

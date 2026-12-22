@@ -169,7 +169,8 @@ public struct TranslateStep: Decodable, Sendable, Hashable {
 }
 
 public struct BuildStep: Decodable, Sendable, Hashable {
-    public enum Language: String, Decodable, Sendable { case la, en }
+    /// Latin, English, or Greek (the Greek course's).
+    public enum Language: String, Decodable, Sendable { case la, en, grc }
 
     public let prompt: String
     public let source: String

@@ -91,6 +91,13 @@ final class AppModel {
         didSet { UserDefaults.standard.set(appearance.rawValue, forKey: "appearance") }
     }
 
+    /// Device-only, like the web's `course`: whether the student is in the
+    /// Greek course rather than the Latin one. The Course, Read and Vocab
+    /// sections follow it.
+    var studyingGreek: Bool {
+        didSet { UserDefaults.standard.set(studyingGreek ? "greek" : "latin", forKey: "course") }
+    }
+
     /// Multiplier on the Latin type size, like the web's `--ls`.
     var latinScale: Double {
         didSet { UserDefaults.standard.set(latinScale, forKey: "latinScale") }
@@ -145,6 +152,7 @@ final class AppModel {
         appearance = Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "") ?? .system
         let scale = UserDefaults.standard.double(forKey: "latinScale")
         latinScale = scale > 0 ? scale : 1
+        studyingGreek = UserDefaults.standard.string(forKey: "course") == "greek"
 
         let api = SupabaseAPI(baseURL: AppConfig.supabaseURL, anonKey: AppConfig.supabaseAnonKey)
         auth = AuthManager(api: api, storage: KeychainSessionStorage())

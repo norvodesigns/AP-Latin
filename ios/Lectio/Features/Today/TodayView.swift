@@ -20,7 +20,12 @@ struct TodayView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         header
                         TipView(TodayTip()).lectioTipStyle()
-                        if model.courseFirstOnToday, let next = model.nextCourseLesson {
+                        if model.studyingGreek, let next = model.nextGreekLesson {
+                            // In the Greek course: its next lesson leads.
+                            GlassPanel {
+                                ContinueCard(place: next, first: model.greekProgress.done == 0, framed: false)
+                            }
+                        } else if model.courseFirstOnToday, let next = model.nextCourseLesson {
                             GlassPanel {
                                 ContinueCard(place: next, first: model.courseDone.isEmpty, framed: false)
                             }
@@ -67,7 +72,7 @@ struct TodayView: View {
                 .font(.wordmark(64))
                 .foregroundStyle(Palette.rubric)
                 .accessibilityAddTraits(.isHeader)
-            Text(model.courseFirstOnToday ? "Latin, from the first word" : "AP Latin · Vergil and Pliny")
+            Text(model.studyingGreek ? "Koine Greek, from the alphabet up" : model.courseFirstOnToday ? "Latin, from the first word" : "AP Latin · Vergil and Pliny")
                 .font(.prose(.subheadline))
                 .foregroundStyle(Palette.inkMuted)
         }

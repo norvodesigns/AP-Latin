@@ -74,6 +74,11 @@ public enum ProgressMerge {
         let known = Set(knownKeys)
         for (key, value) in (cloudIsNewer ? cloud : local) where !known.contains(key) { out[key] = value }
         for (key, value) in (cloudIsNewer ? local : cloud) where !known.contains(key) && !out.contains(key) { out[key] = value }
+        // The Greek deck (added with the Greek course), merged card by card
+        // like the Latin one, when either side has it — as on the web.
+        if local.contains(ProgressDocument.greekDeck) || cloud.contains(ProgressDocument.greekDeck) {
+            out[ProgressDocument.greekDeck] = .object(mergeVocab(local.object(ProgressDocument.greekDeck), cloud.object(ProgressDocument.greekDeck)))
+        }
         return out
     }
 

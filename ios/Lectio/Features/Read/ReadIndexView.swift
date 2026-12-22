@@ -7,6 +7,20 @@ import SwiftUI
 struct ReadIndexView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.library) private var library
+
+    /// The Greek reading room for a student in the Greek course.
+    var body: some View {
+        if model.studyingGreek, library?.greek != nil {
+            GreekReadIndexView()
+        } else {
+            LatinReadIndexView()
+        }
+    }
+}
+
+private struct LatinReadIndexView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.library) private var library
     @State private var showSupplementary = true
     @State private var importing = false
 

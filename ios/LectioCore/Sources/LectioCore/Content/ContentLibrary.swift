@@ -42,6 +42,12 @@ public struct ContentLibrary: Sendable {
     /// The Sententia of the day lines. Empty for a bundle exported before
     /// they existed.
     public let sententiae: [Sententia]
+    /// The Latin course's level exams, each placed after its level. Empty
+    /// for a bundle exported before they existed.
+    public let latinExams: [LessonPlace]
+    /// The Koine Greek course, reading room and word list, or nil for a
+    /// bundle exported before it existed.
+    public let greek: GreekLibrary?
     /// AP vocabulary id -> English derivatives, from the course's words.
     public let derivatives: [String: [String]]
     /// Sentence builder's sentences and the forms for its decoys. Built on
@@ -124,6 +130,19 @@ public struct ContentLibrary: Sendable {
         } else {
             sententiae = []
         }
+        if FileManager.default.fileExists(atPath: directory.appendingPathComponent("exams.json").path) {
+            let file: ExamsFile = try load("exams.json")
+            let levels = Dictionary(course.levels.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            latinExams = file.latin.compactMap { e in levels[e.levelId].map { LessonPlace.exam(e.exam, of: $0) } }
+        } else {
+            latinExams = []
+        }
+        if FileManager.default.fileExists(atPath: directory.appendingPathComponent("greek.json").path) {
+            let file: GreekFile = try load("greek.json")
+            greek = GreekLibrary(file: file)
+        } else {
+            greek = nil
+        }
         derivatives = course.derivativesByVocab
 
         passageIndex = Dictionary(passages.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -133,6 +152,31 @@ public struct ContentLibrary: Sendable {
     }
 
     public func passage(_ id: String) -> Passage? { passageIndex[id].map { passages[$0] } }
+
+    /// Any lesson, unit test or level exam of either course, by id.
+    public func lessonPlace(_ id: String) -> LessonPlace? {
+        course.place(id) ?? latinExams.first(where: { $0.lesson.id == id }) ?? greek?.place(id)
+    }
+
+    /// Whether a lesson id belongs to the Greek course.
+    public func isGreekLesson(_ id: String) -> Bool { greek?.place(id) != nil }
+
+    /// The course a lesson belongs to, for what comes after it and its unit.
+    public func courseHolding(_ id: String) -> Course {
+        if course.place(id) == nil, let greek, greek.place(id) != nil { return greek.course }
+        return course
+    }
+
+    /// Whether a lesson id is a level exam of either course.
+    public func isLevelExam(_ id: String) -> Bool {
+        latinExams.contains { $0.lesson.id == id } || (greek?.isExam(id) ?? false)
+    }
+
+    /// The Latin level exam that closes a level.
+    public func latinExam(ofLevel levelId: String) -> LessonPlace? { latinExams.first { $0.level.id == levelId } }
+
+    /// What the Latin course grades.
+    public var latinGradebook: Gradebook { Gradebook(levels: course.levels, exams: latinExams) }
 
     /// Section II of a practice exam, as on the web (`examPrompts` in
     /// src/data/frq.ts): one prompt of each type in exam order, the
