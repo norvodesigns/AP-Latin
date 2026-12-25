@@ -134,12 +134,13 @@ everything that matters, so a crop still works.
 
 ## What's New (1.3)
 
-Paste into App Store Connect > the 1.3.0 version > What's New in This Version. There is no What's New
-sheet in the app for it (`WhatsNew.release` stays 1.2).
+Paste into App Store Connect > the 1.3.1 version > What's New in This Version. 1.3.0 had the Greek
+course, but its switch was only on the Course screen, which isn't in an AP student's tab bar; 1.3.1
+puts it on Today, Read, Vocab and Settings, and announces it in the What's New sheet.
 
 > Lectio now teaches Koine Greek as well as Latin.
 >
-> • A full Greek course, from the alphabet to the New Testament and on to Plato, Herodotus and Homer. Switch between Latin and Greek at the top of the Course screen.
+> • A full Greek course, from the alphabet to the New Testament and on to Plato, Herodotus and Homer. Switch between Latin and Greek at the top of Today, Read, Vocab or Course.
 > • A Greek Reading Room: tap any word for its meaning and parsing, and hear words, lines or whole passages read aloud.
 > • Greek flashcards, kept apart from your Latin ones.
 > • Grades for both courses, from your lessons, unit tests and the new level exams.

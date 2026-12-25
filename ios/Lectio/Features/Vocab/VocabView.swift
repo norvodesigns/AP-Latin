@@ -75,6 +75,9 @@ private struct LatinVocabView: View {
 
         return List {
             Section {
+                CourseSwitch()
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 FigureRow(spacing: 28) {
                     Figure(value: "\(due.count)", caption: "due in scope", tint: Palette.rubric)
                     Figure(value: "\(model.vocab.count)", caption: "in rotation")

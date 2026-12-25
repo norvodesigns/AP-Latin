@@ -5,7 +5,7 @@ import SwiftUI
 /// `release` and rewrite `items`; everyone who saw this one sees that one
 /// once. The website announces the same release in src/components/SplashScreen.tsx.
 enum WhatsNew {
-    static let release = "1.2"
+    static let release = "1.3"
 
     struct Item: Identifiable {
         let symbol: String
@@ -17,39 +17,29 @@ enum WhatsNew {
 
     static let items: [Item] = [
         Item(
-            symbol: "highlighter", pigment: .gilt,
-            title: "Mark up a passage",
-            detail: "Touch and hold a word, or turn on Mark up, then tap the last word of the phrase, even on the next line. Eight colours, drawn as pills."
+            symbol: "character.book.closed", pigment: .woad,
+            title: "Learn Greek",
+            detail: "Lectio now teaches Koine Greek, from the alphabet up. Use the Latin and Greek switch at the top of Today, Read or Vocab."
         ),
         Item(
-            symbol: "underline", pigment: .minium,
-            title: "Mark the sentence",
-            detail: "Label the subject, verb, objects and cases with a coloured underline, and bracket a clause."
+            symbol: "book.closed", pigment: .minium,
+            title: "A Greek reading room",
+            detail: "The New Testament and the must-read classical texts, easiest first. Tap any word for its meaning and parsing."
         ),
         Item(
-            symbol: "note.text", pigment: .verdigris,
-            title: "Notes in one place",
-            detail: "Write a note on any word or phrase. Tap a highlight to change it or take it off. The Notes sheet lists everything on the page."
+            symbol: "speaker.wave.2", pigment: .verdigris,
+            title: "Hear the Greek",
+            detail: "Play a word, a line or a whole passage aloud."
         ),
         Item(
-            symbol: "translate", pigment: .woad,
-            title: "English, line by line",
-            detail: "A literal, AP-style translation under each Latin line, or side by side on iPad. It's in the toolbar."
+            symbol: "rectangle.on.rectangle.angled", pigment: .azurite,
+            title: "Greek flashcards",
+            detail: "The words of the New Testament, commonest first, in a deck of their own."
         ),
         Item(
-            symbol: "printer", pigment: .madder,
-            title: "Print a study sheet",
-            detail: "Your colours, marks and notes, laid out for revision, with or without the English. Or save it as a PDF."
-        ),
-        Item(
-            symbol: "hand.tap", pigment: .azurite,
-            title: "Definitions stay put",
-            detail: "Tap another word while a definition is open and the sheet simply changes to the new word."
-        ),
-        Item(
-            symbol: "books.vertical", pigment: .murex,
-            title: "More to read",
-            detail: "The Course Project passages in the Reading Room, and Level V of the course: how to read hard poetry, syncope included, then every required Aeneid passage, closely."
+            symbol: "graduationcap", pigment: .gilt,
+            title: "A grade in each course",
+            detail: "Classwork, unit tests and level exams add up to a grade, in Latin and in Greek."
         ),
     ]
 }

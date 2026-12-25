@@ -54,6 +54,21 @@ final class ReaderTests: XCTestCase {
         return false
     }
 
+    /// An AP student, whose tab bar has Quiz rather than Course, can find the
+    /// Greek course from Today, and switch back.
+    func testTheGreekCourseIsReachableFromToday() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-seedDemo", "YES", "-startTab", "today", "-course", "latin"]
+        app.launch()
+        let switcher = element(app, "course-switch")
+        XCTAssertTrue(switcher.waitForExistence(timeout: 30), "No Latin and Greek switch on Today")
+        tap(switcher.buttons["Greek"], "Greek")
+        XCTAssertTrue(app.staticTexts["Koine Greek, from the alphabet up"].waitForExistence(timeout: 8), "Today didn't change to Greek")
+        tap(switcher.buttons["Latin"], "Latin")
+        XCTAssertTrue(app.staticTexts["Koine Greek, from the alphabet up"].waitForNonExistence(timeout: 8), "Today didn't change back to Latin")
+    }
+
     func testHoldingAWordStartsAHighlight() {
         let app = launch(aiConsent: false)
         // The sample progress has "Arma virumque" in gilt: holding a word of

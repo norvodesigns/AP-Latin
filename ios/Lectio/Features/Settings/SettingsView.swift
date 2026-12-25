@@ -19,6 +19,16 @@ struct SettingsView: View {
         @Bindable var model = model
         SectionStack {
             Form {
+                if library?.greek != nil {
+                    Section {
+                        CourseSwitch()
+                    } header: {
+                        Text("Course")
+                    } footer: {
+                        Text("Course, Read and Vocab follow this. Your progress in both is kept.")
+                    }
+                }
+
                 Section {
                     Picker("Appearance", selection: $model.appearance) {
                         ForEach(AppModel.Appearance.allCases) { Text($0.label).tag($0) }

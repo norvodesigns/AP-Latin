@@ -28,6 +28,9 @@ private struct LatinReadIndexView: View {
         @Bindable var model = model
         NavigationStack(path: $model.readPath) {
             List {
+                CourseSwitch()
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 YourTexts { importing = true }
                 if let library {
                     ForEach(library.passagesByUnit) { group in

@@ -33,6 +33,7 @@ struct GreekVocabView: View {
         let mine = greek.vocab.filter { deck[$0.id] != nil }
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                CourseSwitch()
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Greek words")
                         .font(.system(.title, design: .serif))

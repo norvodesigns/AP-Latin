@@ -11,6 +11,9 @@ struct GreekReadIndexView: View {
         NavigationStack {
             if let greek = library?.greek {
                 List {
+                    CourseSwitch()
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                     Text("The New Testament and the classical Greek everyone should read, easiest first. Tap any word for its meaning and parsing, and show the English when you want it.")
                         .font(.prose(.callout))
                         .foregroundStyle(Palette.inkMuted)

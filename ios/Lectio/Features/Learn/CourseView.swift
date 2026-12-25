@@ -34,19 +34,11 @@ private struct CourseMap: View {
     @State private var checking = false
 
     var body: some View {
-        @Bindable var model = model
         let done = model.courseDone
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if library?.greek != nil {
-                    Picker("Course", selection: $model.studyingGreek) {
-                        Text("Latin").tag(false)
-                        Text("Greek").tag(true)
-                    }
-                    .pickerStyle(.segmented)
+                CourseSwitch()
                     .padding(.top, 8)
-                    .accessibilityHint("Switches between the Latin and Greek courses")
-                }
                 if model.studyingGreek, let greek = library?.greek {
                     GreekCourseMap(greek: greek, done: done)
                 } else {

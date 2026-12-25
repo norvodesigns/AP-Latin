@@ -19,6 +19,7 @@ struct TodayView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         header
+                        CourseSwitch()
                         TipView(TodayTip()).lectioTipStyle()
                         if model.studyingGreek, let next = model.nextGreekLesson {
                             // In the Greek course: its next lesson leads.

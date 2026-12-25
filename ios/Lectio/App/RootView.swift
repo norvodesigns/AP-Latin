@@ -106,6 +106,8 @@ struct RootView: View {
         if model.showWhatsNew { model.showWhatsNew = false }
         model.selectedTab = tab
         if tab == .read, path != "/", !path.isEmpty, let passage = library.passage(path) {
+            // The Latin reading room is only on screen in the Latin course.
+            model.studyingGreek = false
             model.readPath = [passage]
         }
         // lectio://learn/<lesson-id> opens that lesson; learn/daily the
@@ -198,6 +200,17 @@ private struct PhoneRouting: ViewModifier {
                     model.todayPath = NavigationPath([new])
                 } else if !tabs.contains(old) {
                     model.todayPath = NavigationPath()
+                }
+            }
+            .onChange(of: tabs) { old, new in
+                // Switching course can swap Course and Quiz in the tab bar.
+                // Stay on the section on screen: as a tab if it is one now,
+                // or else as a page over Today.
+                let tab = model.selectedTab
+                if new.contains(tab), !old.contains(tab) {
+                    model.todayPath = NavigationPath()
+                } else if !new.contains(tab), old.contains(tab) {
+                    model.todayPath = NavigationPath([tab])
                 }
             }
             .onChange(of: model.todayPath.count) { _, count in
