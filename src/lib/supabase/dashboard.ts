@@ -1,5 +1,5 @@
-import { supabaseConfigured } from './config';
-import { getSupabaseServer, getCurrentProfile, getCurrentUser } from './server';
+import { getSupabaseBrowser } from './client';
+import type { Profile } from './types';
 
 export interface UpcomingAssignment {
   id: string;
@@ -17,35 +17,32 @@ export interface UpcomingAssignment {
  * the small classroom widget on the dashboard — the full list, with the
  * rest of a classroom's context, lives on /classroom/[id].
  *
- * Returns null when there is nothing to show (solo mode, signed out, a
- * teacher account, or no classroom membership) so the dashboard can render
- * nothing rather than an empty section.
+ * Returns null when there is nothing to show (solo mode, a teacher account,
+ * or no classroom membership) so the dashboard can render nothing rather
+ * than an empty section.
+ *
+ * Both functions here run in the browser, as the signed-in person: what they
+ * can read is what row-level security and the two RPCs let that person read.
  *
  * "Not yet met" is total time ever spent on that section, matching the same
  * rule the classroom detail page uses — the same minutes count toward every
  * assignment on that section, not just time since it was assigned.
  */
-export async function getUpcomingAssignments(): Promise<UpcomingAssignment[] | null> {
-  if (!supabaseConfigured) return null;
-
-  const profile = await getCurrentProfile();
-  if (!profile || profile.role !== 'student') return null;
-
-  const supabase = await getSupabaseServer();
-  const user = await getCurrentUser();
-  if (!supabase || !user) return null;
+export async function getUpcomingAssignments(profile: Profile): Promise<UpcomingAssignment[] | null> {
+  const supabase = getSupabaseBrowser();
+  if (!supabase || profile.role !== 'student') return null;
 
   const { data: memberships } = await supabase
     .from('classroom_members')
     .select('classroom_id')
-    .eq('student_id', user.id);
+    .eq('student_id', profile.id);
   const classroomIds = (memberships ?? []).map((m) => m.classroom_id);
   if (classroomIds.length === 0) return null;
 
   const [{ data: classrooms }, { data: assignments }, { data: ownTime }] = await Promise.all([
     supabase.from('classrooms').select('id, name').in('id', classroomIds),
     supabase.from('assignments').select('*').in('classroom_id', classroomIds),
-    supabase.from('study_sessions').select('section, seconds').eq('student_id', user.id),
+    supabase.from('study_sessions').select('section, seconds').eq('student_id', profile.id),
   ]);
 
   const classroomName = new Map((classrooms ?? []).map((c) => [c.id, c.name]));
@@ -132,7 +129,7 @@ export interface TeacherOverview {
   classrooms: TeacherClassroom[];
 }
 
-/** ISO date `days` before today, in the server's local reckoning. */
+/** ISO date `days` before today, in this browser's reckoning. */
 function isoDaysAgo(days: number): string {
   const d = new Date();
   d.setDate(d.getDate() - days);
@@ -142,26 +139,20 @@ function isoDaysAgo(days: number): string {
 /**
  * Everything the teacher dashboard renders, for every classroom the signed-in
  * teacher owns. Returns null when the caller is not a teacher (or accounts
- * are off), so the home page can fall through to the student dashboard.
+ * are off), so the home page keeps the student dashboard.
  *
  * An empty `classrooms` array is a real answer, not an absence: it means a
  * teacher who has not created one yet, and the dashboard has a first-run
  * state for exactly that.
  */
-export async function getTeacherOverview(): Promise<TeacherOverview | null> {
-  if (!supabaseConfigured) return null;
-
-  const profile = await getCurrentProfile();
-  if (!profile || profile.role !== 'teacher') return null;
-
-  const supabase = await getSupabaseServer();
-  const user = await getCurrentUser();
-  if (!supabase || !user) return null;
+export async function getTeacherOverview(profile: Profile): Promise<TeacherOverview | null> {
+  const supabase = getSupabaseBrowser();
+  if (!supabase || profile.role !== 'teacher') return null;
 
   const { data: classrooms } = await supabase
     .from('classrooms')
     .select('*')
-    .eq('teacher_id', user.id)
+    .eq('teacher_id', profile.id)
     .order('created_at', { ascending: false });
 
   if (!classrooms || classrooms.length === 0) {

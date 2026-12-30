@@ -12,6 +12,10 @@ import type { Database, Profile } from './types';
  * Use this in Server Components, Route Handlers and Server Actions. Never
  * trust a role or identity sent from the browser — read it from here, which
  * validates the session cookie against Supabase.
+ *
+ * A page that calls this is built again on every visit, so it belongs in the
+ * classroom, teacher and sign-in pages only, and middleware.ts has to run for
+ * that page: a Server Component can't save a refreshed session itself.
  */
 export async function getSupabaseServer() {
   if (!supabaseConfigured) return null;
@@ -43,10 +47,8 @@ export async function getSupabaseServer() {
  * cookie, which the client could have tampered with. getUser() revalidates
  * with the auth server, so it is the one to trust for access decisions.
  *
- * Wrapped in React's cache() so repeated calls within one request — the
- * root layout resolves this for the account menu, and every classroom/teach
- * page resolves it again for its own queries — share one round trip to the
- * auth server rather than paying for it once per component.
+ * Wrapped in React's cache() so repeated calls within one request share one
+ * round trip to the auth server rather than paying for it once per component.
  */
 export const getCurrentUser = cache(async () => {
   const supabase = await getSupabaseServer();

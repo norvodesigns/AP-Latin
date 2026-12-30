@@ -23,7 +23,7 @@ import type { TeacherClassroom, TeacherOverview, TeacherStudent } from '@/lib/su
  *                              so the students who need chasing are the ones
  *                              at the top rather than the ones already fine.
  *
- * Server-rendered throughout: everything on it comes from Supabase, so unlike
+ * Shown once its data is in (HomeForAccount): everything on it comes from Supabase, so unlike
  * the student dashboard there is no localStorage to wait for and no `mounted`
  * guard. The one client island is the roster's sort control.
  */

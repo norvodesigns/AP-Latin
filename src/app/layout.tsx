@@ -4,7 +4,6 @@ import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
 import AppShell from '@/components/AppShell';
 import { APP_STORE_ID } from '@/lib/appStore';
-import { getCurrentProfile } from '@/lib/supabase/server';
 import { supabaseConfigured } from '@/lib/supabase/config';
 
 /**
@@ -90,7 +89,7 @@ export const viewport: Viewport = {
 };
 
 /**
- * Runs before first paint. Two jobs, both of which have to happen before
+ * Runs before first paint. Three jobs, all of which have to happen before
  * anything is drawn or the reader sees a flash of the wrong thing.
  *
  * 1. Applies the stored theme, so there is no flash of the wrong palette.
@@ -106,6 +105,8 @@ export const viewport: Viewport = {
  *    so when something is guaranteed to be there to reveal it. No script, a
  *    script that throws, or reduced motion, and the rules simply never
  *    apply — the page renders plainly, fully visible.
+ * 3. Marks the page when a teacher uses this browser, so the home screen
+ *    doesn't show them the student dashboard first (HomeForAccount.tsx).
  */
 const bootScript = `
 (function () {
@@ -127,15 +128,20 @@ const bootScript = `
       document.documentElement.setAttribute('data-motion', 'on');
     }
   } catch (e) {}
+  try {
+    if (localStorage.getItem('ap-latin-teacher')) {
+      document.documentElement.setAttribute('data-teacher', '');
+    }
+  } catch (e) {}
 })();
 `;
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // Read fresh on every render of the layout, which the auth Server Actions
-  // trigger via revalidatePath('/', 'layout') after sign-in/out — see
-  // (auth)/actions.ts. AppShell never fetches this itself.
-  const profile = await getCurrentProfile();
-
+/**
+ * Never read cookies, headers or the session here. This wraps every page, so
+ * one such read makes the server build every page again on every visit. Who
+ * is signed in is AppShell's to find out, in the browser (useAccount.ts).
+ */
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     /*
      * The font variables must live on <html>, not <body>.
@@ -159,9 +165,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <a href="#main" className="skip-link">
           Skip to content
         </a>
-        <AppShell profile={profile} accountsEnabled={supabaseConfigured}>
-          {children}
-        </AppShell>
+        <AppShell accountsEnabled={supabaseConfigured}>{children}</AppShell>
         <Analytics />
       </body>
     </html>

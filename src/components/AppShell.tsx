@@ -8,7 +8,7 @@ import { NAV_GROUPS, navFor, navForCourse, courseOfPath, type NavItem } from '@/
 import { useStore, daysUntilExam, prefersDarkDefault } from '@/store/useStore';
 import { useStudyTimeSync } from '@/hooks/useStudyTimeSync';
 import { useCloudSync } from '@/hooks/useCloudSync';
-import type { Profile } from '@/lib/supabase/types';
+import { AccountProvider, useAccountLoader } from '@/hooks/useAccount';
 import CommandPalette from './CommandPalette';
 import AccountMenu from './AccountMenu';
 import WelcomeGate from './WelcomeGate';
@@ -39,20 +39,18 @@ const GREEK_PRIMARY = ['/greek', '/greek/read', '/greek/vocab', '/greek/parse', 
 
 export default function AppShell({
   children,
-  profile,
   accountsEnabled,
 }: {
   children: React.ReactNode;
-  profile: Profile | null;
   accountsEnabled: boolean;
 }) {
   const pathname = usePathname();
+  /** Undefined until it's known, a moment after the page. */
+  const profile = useAccountLoader();
   const router = useRouter();
   const setAuthUserId = useStore((s) => s.setAuthUserId);
 
-  // The store's authUserId always tracks the server-rendered profile — see
-  // the comment on RootLayout for why this is a plain effect rather than a
-  // client-side auth listener.
+  // The store's authUserId always tracks the account the masthead shows.
   useEffect(() => {
     setAuthUserId(profile?.id ?? null);
   }, [profile?.id, setAuthUserId]);
@@ -87,11 +85,12 @@ export default function AppShell({
 
   useEffect(() => setMounted(true), []);
 
-  // Decided once, after the store has loaded from this browser. Not on a
-  // lesson or legal page, so a shared link opens straight to what was shared.
+  // Decided once, after the store has loaded from this browser and it's known
+  // whether anyone is signed in. Not on a lesson or legal page, so a shared
+  // link opens straight to what was shared.
   const [onboarding, setOnboarding] = useState<boolean | null>(null);
   useEffect(() => {
-    if (!mounted || onboarding !== null) return;
+    if (!mounted || profile === undefined || onboarding !== null) return;
     const quietRoute = /^\/(learn\/.+|privacy|support)/.test(pathname);
     setOnboarding(!quietRoute && needsOnboarding(Boolean(profile)));
   }, [mounted, onboarding, pathname, profile]);
@@ -432,7 +431,7 @@ export default function AppShell({
       )}
 
       <main id="main" className="min-w-0 flex-1">
-        {children}
+        <AccountProvider value={profile}>{children}</AccountProvider>
       </main>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
@@ -445,7 +444,7 @@ export default function AppShell({
       )}
       {mounted && !isAuthRoute && onboarding === false && <SplashScreen />}
       {mounted && !isAuthRoute && <DailyGoalToast />}
-      {mounted && accountsEnabled && !profile && !isAuthRoute && onboarding === false && <WelcomeGate />}
+      {mounted && accountsEnabled && profile === null && !isAuthRoute && onboarding === false && <WelcomeGate />}
       {mounted && accountsEnabled && profile && (
         <FirstLoginWelcome userId={profile.id} displayName={profile.display_name} role={profile.role} />
       )}

@@ -39,7 +39,8 @@ import type { Sententia } from '@/data/daily';
 import { COURSE_SHAPE, laurels, nextLaurel } from '@/lib/laurels';
 import { quietWeek, weeklyRecap } from '@/lib/recap';
 import type { SkillCategory } from '@/data/types';
-import type { UpcomingAssignment } from '@/lib/supabase/dashboard';
+import { getUpcomingAssignments, type UpcomingAssignment } from '@/lib/supabase/dashboard';
+import { useAccount } from '@/hooks/useAccount';
 
 const SKILL_LABELS: Record<SkillCategory, string> = {
   '1': 'Read & comprehend',
@@ -52,16 +53,27 @@ const SKILL_WEIGHT: Record<SkillCategory, number> = { '1': 70, '2': 11, '3': 19 
 
 const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
-export default function Dashboard({
-  assignments,
-}: {
-  /** Classroom assignments not yet met, from a server-side fetch — see the
-   *  comment on getUpcomingAssignments for why this comes in as a prop
-   *  rather than being fetched here (this component is client-rendered,
-   *  reading everything else from localStorage). Undefined in solo mode,
+export default function Dashboard() {
+  /** Classroom assignments not yet met. Null while loading, in solo mode,
    *  signed out, or when there is nothing due. */
-  assignments?: UpcomingAssignment[];
-}) {
+  const account = useAccount();
+  const [assignments, setAssignments] = useState<UpcomingAssignment[] | null>(null);
+  useEffect(() => {
+    if (!account) {
+      setAssignments(null);
+      return;
+    }
+    let stale = false;
+    getUpcomingAssignments(account)
+      .then((a) => {
+        if (!stale) setAssignments(a);
+      })
+      .catch((err) => console.warn('[dashboard] failed to load assignments:', err));
+    return () => {
+      stale = true;
+    };
+  }, [account]);
+
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
@@ -596,11 +608,8 @@ export default function Dashboard({
             )}
           </div>
 
-          {/* Classroom assignments due. Server-rendered via a prop rather than
-              read from the store, so — unlike the rest of this page — this
-              is correct on first paint and does not need the `mounted`
-              guard the localStorage-backed sections use to avoid a
-              hydration mismatch. */}
+          {/* Classroom assignments due, a moment after the page: they come from
+              the database, for whoever is signed in. */}
           {assignments && assignments.length > 0 && (
             <div className="border-t pt-7" style={{ borderColor: 'var(--rule)' }}>
               <div className="slab mb-4">Assigned</div>

@@ -5,7 +5,7 @@ import { useStore, STORAGE_KEY } from '@/store/useStore';
 import { useAiStatus } from '@/lib/useAi';
 import { Page, PageHeader, Section, Panel, CedLink, SourceNote } from '@/components/ui';
 import { deleteAccount } from '@/app/(auth)/actions';
-import type { Profile } from '@/lib/supabase/types';
+import { useAccount } from '@/hooks/useAccount';
 
 /** Gemini's free tier has historically allowed on the order of 1,500 requests
  *  a day. It changes, so this is a reference line, not a hard limit. */
@@ -31,7 +31,10 @@ function Tally({ label, value, note }: { label: string; value: string | number; 
   );
 }
 
-export default function Settings({ profile }: { profile: Profile | null }) {
+export default function Settings() {
+  // Only used to gate the "Delete account" section — everything else on
+  // this page is local-only and works identically signed in or out.
+  const profile = useAccount();
   const ai = useAiStatus();
   const theme = useStore((s) => s.theme);
   const setTheme = useStore((s) => s.setTheme);

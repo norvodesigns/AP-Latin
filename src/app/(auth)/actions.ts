@@ -1,12 +1,19 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { rateLimit } from '@/lib/ai/guard';
 import { safeNext, SITE_URL } from '@/lib/safePath';
 import { getSupabaseServer } from '@/lib/supabase/server';
 import type { Role } from '@/lib/supabase/types';
+
+/*
+ * None of these need revalidatePath: no page kept for everyone shows who is
+ * signed in, and setting or clearing the session cookie already makes the
+ * browser forget the pages it had loaded. What each does need is to send the
+ * person on to another page, which is when AppShell looks again at who is
+ * signed in (useAccount.ts).
+ */
 
 export interface AuthResult {
   error: string | null;
@@ -71,7 +78,6 @@ export async function signUp(_prev: AuthResult, formData: FormData): Promise<Aut
     return { error: `Account created, but the profile failed to save: ${profileError.message}` };
   }
 
-  revalidatePath('/', 'layout');
   redirect(role === 'teacher' ? '/teach' : '/classroom');
 }
 
@@ -113,7 +119,6 @@ export async function signIn(_prev: AuthResult, formData: FormData): Promise<Aut
     }
   }
 
-  revalidatePath('/', 'layout');
   redirect(safeNext(next) ?? '/');
 }
 
@@ -197,14 +202,12 @@ export async function setNewPassword(_prev: NewPasswordResult, formData: FormDat
     return { done: false, error: 'The password couldn’t be changed just now. Please try again.' };
   }
 
-  revalidatePath('/', 'layout');
   return { done: true, error: null };
 }
 
 export async function signOut() {
   const supabase = await getSupabaseServer();
   if (supabase) await supabase.auth.signOut();
-  revalidatePath('/', 'layout');
   redirect('/');
 }
 
@@ -226,6 +229,5 @@ export async function deleteAccount() {
     await supabase.rpc('delete_own_account');
     await supabase.auth.signOut();
   }
-  revalidatePath('/', 'layout');
   redirect('/');
 }

@@ -835,7 +835,7 @@ export default function Reader({
                 Name ______________________ Date __________
               </span>
               <span className="print-study-only hidden print:inline" style={{ fontFamily: 'var(--font-sans)', fontSize: '0.8125rem' }}>
-                Study sheet · {new Date().toLocaleDateString()}
+                Study sheet · <Today />
               </span>
             </div>
             <h1 style={{ fontSize: 'clamp(1.625rem, 1.3rem + 1.6vw, 2.25rem)', lineHeight: 1.15 }}>{passage.title}</h1>
@@ -1503,6 +1503,14 @@ export default function Reader({
       {askLine && <AskAboutLine passage={passage} lineN={askLine.n} latin={askLine.latin} onClose={() => setAskLine(null)} />}
     </div>
   );
+}
+
+/** Today's date, for the printed sheet. Filled in by the browser: the page is
+ *  built ahead of time and can't know it. */
+function Today() {
+  const [today, setToday] = useState('');
+  useEffect(() => setToday(new Date().toLocaleDateString()), []);
+  return <>{today}</>;
 }
 
 /** In place of the reading hint while a cold read is on: what it hides,

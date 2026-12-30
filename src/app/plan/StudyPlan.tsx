@@ -112,7 +112,9 @@ export default function StudyPlan() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  const days = daysUntilExam();
+  // The page is built ahead of time, so the count waits for the reader's own
+  // clock. Until then the phases are laid out over a stand-in.
+  const days = mounted ? daysUntilExam() : 120;
   const phases = useMemo(() => buildPhases(days), [days]);
   const currentPhase = phases.find((p) => days <= p.from && days > p.to) ?? phases[phases.length - 1];
 
